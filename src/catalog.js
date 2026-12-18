@@ -18,6 +18,7 @@ const KINDS = [
   { key: 'water', label: 'Water', group: 'World' },
   { key: 'weather', label: 'Weather events', group: 'World' },
   { key: 'sound', label: 'Sounds', group: 'World' },
+  { key: 'view', label: 'Views', group: 'World' },
 ];
 
 const ASSETS = {
@@ -194,6 +195,32 @@ function worldEngine(root, errors) {
     const props = { layers: sound.layers.map((l) => l.key).join(', '), loud_db: sound.loud_db, mix: { air: rules.air, inputs: rules.inputs, sound } };
     const propDocs = { layers: 'Recordings named after a layer (hard-1.wav) play in it', loud_db: 'How loud it is 1 m away, dB' };
     models.push({ id: `sound:${sound.key}`, kind: 'sound', key: sound.key, name: humanize(sound.key), text: sound.means, props, propDocs, links: [], source: src(soundFile) });
+  }
+  });
+
+  // Views: one model per Godot scene the world is drawn in (godot/<name>/<name>.tscn). How the
+  // world looks as a whole (camera, light, grade) is added here. The text is the scene script's
+  // opening comment.
+  part('views', () => {
+  const godot = path.join(root, 'godot');
+  if (!fs.existsSync(godot)) return;
+  for (const name of fs.readdirSync(godot).sort()) {
+    const scene = path.join(godot, name, `${name}.tscn`);
+    if (!fs.existsSync(scene)) continue;
+    const script = path.join(godot, name, `${name}.gd`);
+    let text = '';
+    if (fs.existsSync(script)) {
+      const lines = read(script).split('\n');
+      const doc = [];
+      for (const l of lines.slice(1)) {
+        if (!l.startsWith('##')) break;
+        const t = l.replace(/^##\s?/, '');
+        if (!t.trim()) break;
+        doc.push(t.trim());
+      }
+      text = doc.join(' ');
+    }
+    models.push({ id: `view:${name}`, kind: 'view', key: name, name: humanize(name), text, props: {}, links: [], source: src(fs.existsSync(script) ? script : scene) });
   }
   });
   return models;

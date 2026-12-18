@@ -25,6 +25,8 @@ function repos() {
   put('world-engine/crates/we-world/src/weather.rs', 'weather.rs');
   put('world-engine/crates/we-world/src/land/water.rs', 'water.rs');
   put('world-engine/crates/we-sound/data/sounds.json', 'sounds.json');
+  put('world-engine/godot/corner/corner.tscn', 'corner.tscn');
+  put('world-engine/godot/corner/corner.gd', 'corner.gd');
   return {
     tmp,
     cfg: { cardGameDir: path.join(tmp, 'card-game'), worldEngineDir: path.join(tmp, 'world-engine'), libraryDir: path.join(tmp, 'library') },
@@ -308,4 +310,13 @@ test('sound mix: same rules as the engine, recordings by layer name', () => {
   const step = build(cfg).models.find((m) => m.id === 'sound:footstep');
   assert.equal(step.props.mix.sound.layers[0].key, 'hard');
   assert.ok(source.spans(step, cfg)[0].text.includes('"footstep"'));
+});
+
+test('views: one model per Godot scene, text from its script', () => {
+  const { cfg } = repos();
+  const v = build(cfg).models.find((m) => m.id === 'view:corner');
+  assert.ok(v);
+  assert.equal(v.kind, 'view');
+  assert.match(v.text, /look target/);
+  assert.equal(v.source.file, 'godot/corner/corner.gd');
 });

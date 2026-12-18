@@ -129,6 +129,12 @@ function ranges(m, L) {
       const at = L.findIndex((l, i) => i > from && re.test(l));
       return at < 0 ? [] : [block(L, at, '{', '}', L[at].search(re))];
     }
+    case 'view': {
+      // The scene script's opening ## comment.
+      let e = 1;
+      while (e < L.length && L[e].startsWith('##')) e++;
+      return e > 1 ? [[1, e - 1]] : [];
+    }
     case 'card': {
       return find(L, q('id'));
     }
