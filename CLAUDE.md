@@ -1,26 +1,28 @@
 # Director Studio: notes for agents
 
-The director attaches files and writes notes on game models here. Each one is a
-request for you. To work them:
+The director attaches files and writes notes on game models in Studio. Each one
+is a request for you. They live in Supabase (project `studio-app`, schema in
+`supabase/migrations`); use the Supabase MCP's `execute_sql`. Each game is a row
+in `projects`; Godbox's id is `godbox`. Every query and write names its project.
 
-1. `node bin/studio.js todo --json` lists open requests. Each has `model`
-   (e.g. `plant:oak`), `slot` (image, sound, model, doc or note), `file` (path
-   under `library/`, absolute in `path`), `note` (the director's words), and
-   `model_info.source` (the repo file that defines the model).
-2. `node bin/studio.js show <model> --json` gives the model's props and links.
+1. Open requests:
+   `select r.number, r.model, r.slot, r.note, f.path from requests r left join files f on f.id = r.file where r.project = 'godbox' and r.status = 'open' order by r.number;`
+   `model` is like `plant:oak`; `slot` is image, sound, model, doc or note;
+   `path` is the attached file in the private `studio` bucket.
+2. The model: `select * from models where project = 'godbox' and id = 'plant:oak';`
+   (`source` says which repo file defines it), or `node bin/studio.js show <model>`.
 3. Do the work in the game repo the model comes from (card-game or
    world-engine), through that repo's own PR.
-4. `node bin/studio.js done <request> --how "<what you changed, with the PR link>"`.
-   If it can't or shouldn't be done, `drop` it with the reason.
+4. Close it: `update requests set status = 'done', how = '<what you changed, with the PR link>', resolved_by = 'agent', resolved_at = now() where project = 'godbox' and number = <n>;`
+   If it can't or shouldn't be done, set status `dropped` with the reason in `how`.
 
-## Shared data in Supabase
+The MCP can't move files. To fetch or upload one, use the Storage HTTP API
+with `SUPABASE_SECRET_KEY` from the environment (never put that key in the app
+or the repo).
 
-Studio reads models from the Supabase project (schema in `supabase/migrations`).
-Each game is a row in `projects`; Godbox's id is `godbox`. After a PR that
-changes a game model merges, publish the models again:
+After a PR that changes a game model merges, publish the models again:
 `node bin/publish-models.js --project godbox --title Godbox`, then run the SQL it
-prints with the Supabase MCP's `execute_sql`. Every agent write must name its
-project. Files, requests, proposals and boards still live in `library/` for now.
+prints with `execute_sql`. Proposals and boards still live in `library/` for now.
 
 ## Proposing a look
 

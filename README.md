@@ -8,9 +8,12 @@ request that an agent can pick up and wire into the game.
 
 Shared data lives in one Supabase project, so everyone signed in sees the same
 models. One Supabase project serves many games: each game is a project row with
-its own members, kinds and models (see `supabase/migrations`). Files, requests,
-proposals and boards still sit in the local `library/` folder; they move to
-Supabase next.
+its own members, kinds and models (see `supabase/migrations`). Files attached to
+models, notes and requests live there too, so everyone sees them. Proposals and
+boards still sit in the local `library/` folder; they move next.
+
+To move an old local `library/` up once (acts as you, through Studio's saved
+sign-in): `node bin/import-library.js --project godbox` (`--dry-run` first).
 
 ## Shared data (Supabase)
 

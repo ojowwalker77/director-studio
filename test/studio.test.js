@@ -89,18 +89,12 @@ test('store: attach opens a request, has_sound turns on, done closes it', () => 
   assert.throws(() => store.attach(cfg.libraryDir, 'plant:oak', path.join(FX, 'rock.rs')), /Not an image/);
 });
 
-test('cli: show, attach, todo, done as JSON', () => {
-  const { tmp, cfg } = repos();
+test('cli: show as JSON; requests point to Supabase', () => {
+  const { cfg } = repos();
   const env = { ...process.env, STUDIO_CARD_GAME: cfg.cardGameDir, STUDIO_WORLD_ENGINE: cfg.worldEngineDir, STUDIO_LIBRARY: cfg.libraryDir };
-  const cli = (...a) => JSON.parse(execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), ...a, '--json'], { env }).toString());
-  assert.equal(cli('show', 'card:quiet_feet').props.rarity, 'Common');
-  const png = path.join(tmp, 'face.png');
-  fs.writeFileSync(png, 'x');
-  const r = cli('attach', 'card:quiet_feet', png);
-  assert.equal(cli('todo')[0].id, r.id);
-  cli('done', r.id, '--how', 'test');
-  assert.deepEqual(cli('todo'), []);
-  assert.equal(cli('gaps').find((x) => x.kind === 'card').image, 1);
+  const run = (...a) => execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), ...a, '--json'], { env, stdio: 'pipe' }).toString();
+  assert.equal(JSON.parse(run('show', 'card:quiet_feet')).props.rarity, 'Common');
+  assert.throws(() => run('todo'), /Supabase/);
 });
 
 test('catalog: a missing world file hides only its own kind', () => {

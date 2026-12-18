@@ -8,6 +8,8 @@ const fs = require('fs');
 const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
 
+const BUCKET = 'studio';
+
 // Keeps the signed-in session in one small file (the app's user data folder).
 function fileStorage(file) {
   const read = () => {
@@ -76,6 +78,76 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
     };
   }
 
+  // Files on models and requests, shaped like the local library's.
+  async function library(project) {
+    const [files, reqs] = await Promise.all([
+      db.from('files').select('id, model, slot, path, name, by_name, created_at').eq('project', project).order('created_at'),
+      db.from('requests').select('*').eq('project', project).order('number'),
+    ]);
+    const fileRows = must(files);
+    const urls = new Map();
+    if (fileRows.length) {
+      const signed = must(await db.storage.from(BUCKET).createSignedUrls(fileRows.map((f) => f.path), 6 * 3600));
+      for (const s of signed) if (s.signedUrl) urls.set(s.path, s.signedUrl);
+    }
+    const byFile = new Map(fileRows.map((f) => [f.id, f]));
+    return {
+      assets: fileRows.map((f) => ({ id: f.id, model: f.model, name: f.name, kind: f.slot, file: f.path, url: urls.get(f.path) || '', by: f.by_name })),
+      requests: must(reqs).map((r) => ({
+        id: `r${r.number}`, number: r.number, model: r.model, slot: r.slot, file: r.file ? byFile.get(r.file)?.path || null : null,
+        note: r.note, status: r.status, by: r.by_name, opened: r.opened_at, resolved: r.resolved_at, resolved_by: r.resolved_by, how: r.how,
+      })),
+    };
+  }
+
+  // <project>/models/<kind>/<key>/<name>, made unique if the name is taken.
+  async function upload(project, modelId, name, bytes, contentType) {
+    const [kind, ...rest] = modelId.split(':');
+    const key = rest.join(':').replace(/[^A-Za-z0-9._-]/g, '_');
+    const safe = name.replace(/[^\w.() -]+/g, '_');
+    const dir = `${project}/models/${kind}/${key}`;
+    let p = `${dir}/${safe}`;
+    let { error } = await db.storage.from(BUCKET).upload(p, bytes, { contentType, upsert: false });
+    if (error && /exists|Duplicate/i.test(error.message)) {
+      const dot = safe.lastIndexOf('.');
+      p = `${dir}/${dot > 0 ? safe.slice(0, dot) : safe}-${Date.now()}${dot > 0 ? safe.slice(dot) : ''}`;
+      ({ error } = await db.storage.from(BUCKET).upload(p, bytes, { contentType, upsert: false }));
+    }
+    if (error) throw new Error(error.message);
+    return p;
+  }
+
+  // A file onto a model, and the request it opens for agents.
+  async function attach(project, by, { model, slot, name, bytes, contentType, note = '' }) {
+    const p = await upload(project, model, name, bytes, contentType);
+    const file = must(await db.from('files').insert({ project, model, slot, path: p, name: p.split('/').pop(), by_name: by }).select().single());
+    return must(await db.from('requests').insert({ project, model, slot, file: file.id, note, by_name: by }).select().single());
+  }
+
+  async function note(project, by, model, text, slot = 'note') {
+    return must(await db.from('requests').insert({ project, model, slot, note: text, by_name: by }).select().single());
+  }
+
+  async function resolve(project, by, number, { status = 'dropped', how = null } = {}) {
+    return must(await db.from('requests').update({ status, how, resolved_by: by, resolved_at: new Date().toISOString() })
+      .eq('project', project).eq('number', number).select().single());
+  }
+
+  // Take a file off a model. Its open requests close as dropped.
+  async function detach(project, by, model, name) {
+    const f = must(await db.from('files').select('id, path').eq('project', project).eq('model', model).eq('name', name).maybeSingle());
+    if (!f) return;
+    must(await db.from('requests').update({ status: 'dropped', resolved_by: by, resolved_at: new Date().toISOString() })
+      .eq('project', project).eq('file', f.id).eq('status', 'open'));
+    must(await db.storage.from(BUCKET).remove([f.path]));
+    must(await db.from('files').delete().eq('id', f.id));
+  }
+
+  async function download(p) {
+    const blob = must(await db.storage.from(BUCKET).download(p));
+    return Buffer.from(await blob.arrayBuffer());
+  }
+
   // Calls back (debounced) whenever the project's shared data changes.
   let channel = null;
   let watching = null;
@@ -89,13 +161,13 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
       timer = setTimeout(onChange, 300);
     };
     channel = db.channel(`studio:${project}`);
-    for (const table of ['kinds', 'models']) {
+    for (const table of ['kinds', 'models', 'files', 'requests']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `project=eq.${project}` }, changed);
     }
     channel.subscribe();
   }
 
-  return { db, me, signIn, signOut, models, watch };
+  return { db, me, signIn, signOut, models, library, attach, note, resolve, detach, download, watch };
 }
 
 module.exports = { connect };
