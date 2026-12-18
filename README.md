@@ -49,7 +49,7 @@ Pictures, clips and sounds in the private `studio` bucket load from signed URLs
 
 Connect the repo in Cloudflare Pages with build command `npm run build` and
 output directory `dist`. Every push to `main` deploys. The sign-in redirect URLs
-for `*.pages.dev` are in `supabase/config.toml` (`npx supabase config push`).
+for `director-studio-ct4.pages.dev` are in `supabase/config.toml` (`npx supabase config push`).
 
 ## The CLI
 
