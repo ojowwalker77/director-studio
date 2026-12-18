@@ -274,6 +274,7 @@ body.nonav .topbar { padding-left: 84px; }
 .mix { gap: 20px; }
 .mix > .section-head { padding-bottom: 0; }
 .mix-about, .mix .air { margin: 0; font: 13.5px/1.5 var(--sans); color: var(--ink-muted); }
+.mix-about a { color: var(--ink-soft); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; }
 .mix-group { display: flex; flex-direction: column; }
 .mix-group > .label { padding-bottom: 6px; }
 .prop .v.slide { display: flex; align-items: center; gap: 12px; }
