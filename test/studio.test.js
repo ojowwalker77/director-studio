@@ -101,3 +101,14 @@ test('cli: show, attach, todo, done as JSON', () => {
   assert.deepEqual(cli('todo'), []);
   assert.equal(cli('gaps').find((x) => x.kind === 'card').image, 1);
 });
+
+test('catalog: a missing world file hides only its own kind', () => {
+  const { cfg } = repos();
+  fs.unlinkSync(path.join(cfg.worldEngineDir, 'crates/we-world/src/life/plants.rs'));
+  const c = build(cfg);
+  assert.equal(c.errors.length, 1);
+  assert.match(c.errors[0], /plants: missing/);
+  assert.ok(c.models.some((m) => m.kind === 'rock'));
+  assert.ok(c.models.some((m) => m.kind === 'weather'));
+  assert.ok(!c.models.some((m) => m.kind === 'plant'));
+});

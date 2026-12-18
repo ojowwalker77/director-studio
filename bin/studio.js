@@ -53,7 +53,7 @@ function main(argv) {
     case 'kinds': {
       const c = cat();
       const rows = KINDS.map((k) => ({ ...k, count: c.models.filter((m) => m.kind === k.key).length }));
-      return out(rows, (r) => r.map((k) => `${k.key.padEnd(8)} ${String(k.count).padStart(3)}  ${k.label} (${k.group})`).join('\n'));
+      return out({ kinds: rows, errors: c.errors }, (d) => [...d.kinds.map((k) => `${k.key.padEnd(8)} ${String(k.count).padStart(3)}  ${k.label} (${k.group})`), ...d.errors.map((e) => `! ${e}`)].join('\n'));
     }
     case 'list': {
       const c = cat();
