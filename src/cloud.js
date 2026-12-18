@@ -66,66 +66,42 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
     await db.auth.signOut();
   }
 
-  // Kinds and models of one project, shaped like the local catalog's.
-  async function models(project) {
-    const [kinds, rows] = await Promise.all([
-      db.from('kinds').select('key, label, group, repo').eq('project', project).order('position'),
-      db.from('models').select('id, kind, key, name, text, risk, props, prop_docs, links, source').eq('project', project).order('id'),
-    ]);
-    return {
-      kinds: must(kinds),
-      models: must(rows).map((m) => ({ ...m, propDocs: m.prop_docs, links: (m.links || []).map((l) => ({ ...l })) })),
-    };
-  }
-
-  // Files on models and requests, shaped like the local library's.
-  async function library(project) {
-    const [files, reqs] = await Promise.all([
-      db.from('files').select('id, model, slot, path, name, by_name, created_at').eq('project', project).order('created_at'),
-      db.from('requests').select('*').eq('project', project).order('number'),
-    ]);
-    const fileRows = must(files);
-    const urls = await sign(fileRows.map((f) => f.path));
-    const byFile = new Map(fileRows.map((f) => [f.id, f]));
-    return {
-      assets: fileRows.map((f) => ({ id: f.id, model: f.model, name: f.name, kind: f.slot, file: f.path, url: urls.get(f.path) || '', by: f.by_name })),
-      requests: must(reqs).map((r) => ({
-        id: `r${r.number}`, number: r.number, model: r.model, slot: r.slot, file: r.file ? byFile.get(r.file)?.path || null : null,
-        note: r.note, status: r.status, by: r.by_name, opened: r.opened_at, resolved: r.resolved_at, resolved_by: r.resolved_by, how: r.how,
-      })),
-    };
-  }
-
-  async function sign(paths) {
-    const urls = new Map();
-    const list = [...new Set(paths)];
-    if (!list.length) return urls;
-    const signed = must(await db.storage.from(BUCKET).createSignedUrls(list, 6 * 3600));
-    for (const s of signed) if (s.signedUrl) urls.set(s.path, s.signedUrl);
-    return urls;
-  }
-
-  // Proposals with their rounds and verdicts, shaped like the local ones.
-  async function proposals(project) {
-    const [ps, rs, vs] = await Promise.all([
-      db.from('proposals').select('*').eq('project', project).order('number'),
-      db.from('proposal_rounds').select('*').eq('project', project).order('round'),
-      db.from('verdicts').select('*').eq('project', project).order('at'),
-    ]);
-    const rounds = must(rs);
-    const urls = await sign(rounds.flatMap((r) => r.media));
+  // The project's shared data, shaped like the local catalog's, from the
+  // cache's rows. Stored pictures and sounds load through studio-media:, which
+  // keeps a copy on disk (see app/main.js).
+  function shape(rows) {
+    const media = (p) => `studio-media://m/${p.split('/').map(encodeURIComponent).join('/')}`;
     const kindOf = (f) => (/\.(png|jpe?g|webp|gif|svg|avif)$/i.test(f) ? 'image' : /\.(mp3|wav|ogg|m4a|aiff?|flac)$/i.test(f) ? 'sound' : /\.(mp4|mov|webm|m4v)$/i.test(f) ? 'video' : 'doc');
-    const verdicts = must(vs);
-    return must(ps).map((p) => ({
+    const by = (k) => (a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0);
+
+    const kinds = [...rows.kinds].sort(by('position')).map((k) => ({ key: k.key, label: k.label, group: k.group, repo: k.repo }));
+    const models = [...rows.models].sort(by('id')).map((m) => ({
+      id: m.id, kind: m.kind, key: m.key, name: m.name, text: m.text, risk: m.risk, props: { ...m.props }, propDocs: m.prop_docs,
+      links: (m.links || []).map((l) => ({ ...l })), source: m.source,
+    }));
+    const files = [...rows.files].sort(by('created_at'));
+    const byFile = new Map(files.map((f) => [f.id, f]));
+    const assets = files.map((f) => ({ id: f.id, model: f.model, name: f.name, kind: f.slot, file: f.path, url: media(f.path), by: f.by_name }));
+    const requests = [...rows.requests].sort(by('number')).map((r) => ({
+      id: `r${r.number}`, number: r.number, model: r.model, slot: r.slot, file: r.file ? byFile.get(r.file)?.path || null : null,
+      note: r.note, status: r.status, by: r.by_name, opened: r.opened_at, resolved: r.resolved_at, resolved_by: r.resolved_by, how: r.how,
+    }));
+    const rounds = [...rows.proposal_rounds].sort(by('round'));
+    const verdicts = [...rows.verdicts].sort(by('at'));
+    const proposals = [...rows.proposals].sort(by('number')).map((p) => ({
       id: `p${p.number}`, number: p.number, model: p.model, slot: p.slot, status: p.status, by: p.by_name, opened: p.opened_at,
       request: p.request ? `r${p.request}` : null,
       rounds: rounds.filter((r) => r.proposal === p.number).map((r) => ({
         media: r.media, note: r.note, change: r.change, at: r.at,
-        mediaInfo: r.media.map((f) => ({ file: f, name: f.split('/').pop(), url: urls.get(f) || '', kind: kindOf(f) })),
+        mediaInfo: r.media.map((f) => ({ file: f, name: f.split('/').pop(), url: media(f), kind: kindOf(f) })),
       })),
       verdicts: verdicts.filter((v) => v.proposal === p.number).map((v) => ({ status: v.status, note: v.note, round: v.round, at: v.at, by: v.by_name })),
     }));
+    return { kinds, models, assets, requests, proposals };
   }
+
+  // A model's published source lines (for the Code section without the game repo).
+  const code = (rows, id) => rows.models.find((m) => m.id === id)?.code || null;
 
   async function decide(project, number, status, note = '') {
     return must(await db.rpc('decide', { p: project, proposal_number: number, verdict: status, verdict_note: note }));
@@ -152,7 +128,8 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
   async function attach(project, by, { model, slot, name, bytes, contentType, note = '' }) {
     const p = await upload(project, model, name, bytes, contentType);
     const file = must(await db.from('files').insert({ project, model, slot, path: p, name: p.split('/').pop(), by_name: by }).select().single());
-    return must(await db.from('requests').insert({ project, model, slot, file: file.id, note, by_name: by }).select().single());
+    const req = must(await db.from('requests').insert({ project, model, slot, file: file.id, note, by_name: by }).select().single());
+    return { request: req, file };
   }
 
   async function note(project, by, model, text, slot = 'note') {
@@ -180,26 +157,21 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
     return Buffer.from(await blob.arrayBuffer());
   }
 
-  // Calls back (debounced) whenever the project's shared data changes.
+  // Hands every change to the project's shared rows to onRow(table, payload).
   let channel = null;
   let watching = null;
-  function watch(project, onChange) {
+  function watch(project, tables, onRow) {
     if (watching === project) return;
     watching = project;
     if (channel) db.removeChannel(channel);
-    let timer;
-    const changed = () => {
-      clearTimeout(timer);
-      timer = setTimeout(onChange, 300);
-    };
     channel = db.channel(`studio:${project}`);
-    for (const table of ['kinds', 'models', 'files', 'requests', 'proposals', 'proposal_rounds', 'verdicts']) {
-      channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `project=eq.${project}` }, changed);
+    for (const table of tables) {
+      channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `project=eq.${project}` }, (payload) => onRow(table, payload));
     }
     channel.subscribe();
   }
 
-  return { db, me, signIn, signOut, models, library, proposals, decide, attach, note, resolve, detach, download, watch };
+  return { db, me, signIn, signOut, shape, code, decide, attach, note, resolve, detach, download, watch };
 }
 
 module.exports = { connect };

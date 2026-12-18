@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('studio', {
   catalog: () => ipcRenderer.invoke('catalog:get'),
   signIn: (email, password) => ipcRenderer.invoke('auth:signIn', email, password),
   signOut: () => ipcRenderer.invoke('auth:signOut'),
+  refresh: () => ipcRenderer.invoke('auth:refresh'),
   pickProject: (id) => ipcRenderer.invoke('project:pick', id),
   attach: (id, file, note) => ipcRenderer.invoke('asset:attach', id, webUtils.getPathForFile(file), note || ''),
   pick: (id) => ipcRenderer.invoke('asset:pick', id),
