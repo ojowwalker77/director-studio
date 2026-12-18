@@ -36,19 +36,22 @@ date, summary, tags, source_url) and run
 
 The games draw their art in code. When you change how something looks or sounds
 (a plant's crown, a rock's colour, a camera angle, a shader), the director
-judges it by eye before it counts:
+judges it by eye, after it has merged:
 
-1. Make the change on a branch or PR in the game repo. Run it and capture what it
-   looks like in the game: screenshots, a short clip, or a sound recording.
+1. Make the change on a branch or PR in the game repo and merge it as soon as its
+   tests pass: never wait for Studio. Run it and capture what it looks like in the
+   game: screenshots, a short clip, or a sound recording.
 2. `node bin/studio.js propose <model> shot1.png shot2.png --project godbox --slot look --change <PR link> --note "<what changed, in plain words>"`.
    Slots: look (default), sound, camera, shader, or another word for what needs the director's eye.
 3. It waits as pending. Check `node bin/studio.js status <proposal> --project godbox --json`.
-   - `changes`: read the director's note, update the change, send a new round with
+   - `changes`: read the director's note, make the tweaks in a new PR (merged once
+     green), send a new round with
      `node bin/studio.js revise <proposal> new-shot.png --project godbox --note "<what you changed>"`.
-   - `approved`: a request opens (see the open-requests query above). Merge the change, then mark it done.
-   - `rejected`: stop; don't merge it.
-4. Never merge a look change before it is approved. Only the director approves,
-   in the app; there is no CLI command for it.
+   - `approved`: a request opens (see the open-requests query above). Mark it done.
+   - `rejected`: undo the change in a new PR.
+4. Never hold a PR for Studio: the director decided (2026-12-18) to merge whenever
+   tests pass and review the look afterwards. Only the director approves, in the
+   app; there is no CLI command for it.
 
 ## Boards
 
