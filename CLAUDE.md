@@ -34,7 +34,7 @@ judges it by eye before it counts:
    looks like in the game: screenshots, a short clip, or a sound recording.
 2. `node bin/studio.js propose <model> shot1.png shot2.png --project godbox --slot look --change <PR link> --note "<what changed, in plain words>"`.
    Proposals live in Supabase; the CLI needs `SUPABASE_SECRET_KEY` in the
-   environment or in `.env.local` beside package.json (on Jonatas's Mac it is there).
+   environment or in `.env.local` beside package.json (Jonatas keeps it there on his Mac).
    Slots: look (default), sound, camera, shader, or another word for what needs the director's eye.
 3. It waits as pending. Check `node bin/studio.js status <proposal> --project godbox --json`.
    - `changes`: read the director's note, update the change, send a new round with
