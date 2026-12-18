@@ -214,9 +214,11 @@ function build({ cardGameDir, worldEngineDir, libraryDir }) {
 // Adds what the director attached (files, requests, proposals in the local
 // library), backlinks and the has_* props to a list of models, wherever the
 // models came from: the game repos on disk or Supabase.
-function decorate({ kinds, models, errors = [], libraryDir }) {
+// Files and requests can be handed in (from Supabase) instead of read from the
+// local library.
+function decorate({ kinds, models, errors = [], libraryDir, assets: shared = null, requests: sharedRequests = null }) {
   const reqFile = path.join(libraryDir, 'requests.json');
-  const requests = fs.existsSync(reqFile) ? JSON.parse(read(reqFile)) : [];
+  const requests = sharedRequests || (fs.existsSync(reqFile) ? JSON.parse(read(reqFile)) : []);
   const propFile = path.join(libraryDir, 'proposals.json');
   const proposals = fs.existsSync(propFile) ? JSON.parse(read(propFile)) : [];
   const byId = new Map(models.map((m) => [m.id, m]));
@@ -224,7 +226,7 @@ function decorate({ kinds, models, errors = [], libraryDir }) {
     m.backlinks = [];
     m.requests = requests.filter((r) => r.model === m.id);
     m.proposals = proposals.filter((p) => p.model === m.id);
-    const { dir, assets } = scanAssets(libraryDir, m);
+    const { dir, assets } = shared ? { dir: null, assets: shared.filter((a) => a.model === m.id) } : scanAssets(libraryDir, m);
     m.assetDir = dir;
     m.assets = assets;
     for (const k of Object.keys(ASSETS)) m.props[`has_${k}`] = assets.some((a) => a.kind === k);

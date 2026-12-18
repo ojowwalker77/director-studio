@@ -15,11 +15,7 @@ const HELP = `studio: game models, their props, links and assets
   studio list [kind] [--missing SLOT]  models, optionally only those without an image|sound|model|doc
   studio show <id>                     one model: props, links, assets, requests
   studio gaps                          asset coverage per kind
-  studio todo                          open requests from the director
-  studio attach <id> <file> [--note T] attach a file to a model (opens a request)
-  studio note <id> <text>              ask for something in words (opens a request)
-  studio done <request> [--how T]      mark a request done, saying what changed
-  studio drop <request> [--how T]      close a request without doing it
+  Requests (todo, done, drop, note, attach) live in Supabase: see CLAUDE.md.
 
   Proposals: a look you offer for a model, with media that show it in the
   game. The director approves it in the app; until then it is not in the catalog.
@@ -109,27 +105,12 @@ function main(argv) {
       });
       return out(rows, (r) => ['kind      total  image sound model doc', ...r.map((x) => `${x.kind.padEnd(9)} ${String(x.total).padStart(5)}  ${[x.image, x.sound, x.model, x.doc].map((n) => String(n).padStart(5)).join(' ')}`)].join('\n'));
     }
-    case 'todo': {
-      const open = store.loadRequests(cfg.libraryDir).filter((r) => r.status === 'open');
-      const c = cat();
-      const data = open.map((r) => ({ ...r, path: r.file ? path.join(cfg.libraryDir, r.file) : null, model_info: (() => { const m = c.models.find((x) => x.id === r.model); return m ? { name: m.name, source: m.source } : null; })() }));
-      return out(data, (d) => (d.length ? d.map(reqLine).join('\n') : 'Nothing open.'));
-    }
-    case 'attach': {
-      find(cat(), pos[1]);
-      const r = store.attach(cfg.libraryDir, pos[1], path.resolve(pos[2]), { note: flags.note || '', by: flags.by || 'agent' });
-      return out(r, reqLine);
-    }
-    case 'note': {
-      find(cat(), pos[1]);
-      const r = store.note(cfg.libraryDir, pos[1], pos.slice(2).join(' '), { by: flags.by || 'agent' });
-      return out(r, reqLine);
-    }
+    case 'todo':
+    case 'attach':
+    case 'note':
     case 'done':
-    case 'drop': {
-      const r = store.resolve(cfg.libraryDir, pos[1], { how: flags.how || '', by: flags.by || 'agent', status: pos[0] === 'done' ? 'done' : 'dropped' });
-      return out(r, reqLine);
-    }
+    case 'drop':
+      throw new Error('Requests and attached files live in Supabase now. See CLAUDE.md for the queries.');
     case 'propose': {
       find(cat(), pos[1]);
       const p = proposals.propose(cfg.libraryDir, {
