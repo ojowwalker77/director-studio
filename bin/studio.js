@@ -5,6 +5,7 @@
 const path = require('path');
 const { build, KINDS, ASSETS } = require('../src/catalog');
 const store = require('../src/store');
+const proposals = require('../src/proposals');
 const { config } = require('../src/config');
 
 const HELP = `studio: game models, their props, links and assets
@@ -18,6 +19,16 @@ const HELP = `studio: game models, their props, links and assets
   studio note <id> <text>              ask for something in words (opens a request)
   studio done <request> [--how T]      mark a request done, saying what changed
   studio drop <request> [--how T]      close a request without doing it
+
+  Proposals: a look you offer for a model, with media that show it in the
+  game. The director approves it in the app; until then it is not in the catalog.
+  studio propose <id> <media..> [--slot S] [--change URL] [--note T]
+                                       media: screenshots, clips, recordings of it
+                                       in the game; slot: look (default), sound,
+                                       camera, shader...; change: the PR or branch
+  studio revise <proposal> <media..> [--change URL] [--note T]
+                                       a new round after the director asked for changes
+  studio status [proposal]             proposals and the director's verdicts
 
   Ids look like kind:key, e.g. card:quiet_feet, plant:oak, number:world.rain.
   Add --json to any command for machine-readable output.`;
@@ -47,6 +58,10 @@ function main(argv) {
     return m;
   };
   const brief = (m) => ({ id: m.id, name: m.name, text: m.text, props: m.props });
+  const propLine = (p) => {
+    const v = p.verdicts[p.verdicts.length - 1];
+    return `${p.id}  ${p.status.padEnd(8)} ${p.model}  ${p.slot}  round ${p.rounds.length}${v && v.note ? `  director: “${v.note}”` : ''}`;
+  };
   const reqLine = (r) => `${r.id}  ${r.status.padEnd(7)} ${r.model}  ${r.slot}${r.file ? '  ' + r.file : ''}${r.note ? '  “' + r.note + '”' : ''}`;
 
   switch (pos[0]) {
@@ -109,6 +124,23 @@ function main(argv) {
     case 'drop': {
       const r = store.resolve(cfg.libraryDir, pos[1], { how: flags.how || '', by: flags.by || 'agent', status: pos[0] === 'done' ? 'done' : 'dropped' });
       return out(r, reqLine);
+    }
+    case 'propose': {
+      find(cat(), pos[1]);
+      const p = proposals.propose(cfg.libraryDir, {
+        model: pos[1], slot: flags.slot || 'look', media: pos.slice(2).map((f) => path.resolve(f)),
+        note: flags.note || '', change: flags.change || '', by: flags.by || 'agent',
+      });
+      return out(p, propLine);
+    }
+    case 'revise': {
+      const p = proposals.revise(cfg.libraryDir, pos[1], { media: pos.slice(2).map((f) => path.resolve(f)), note: flags.note || '', change: flags.change || '' });
+      return out(p, propLine);
+    }
+    case 'status': {
+      let ps = proposals.load(cfg.libraryDir);
+      if (pos[1]) ps = ps.filter((p) => p.id === pos[1]);
+      return out(ps, (d) => (d.length ? d.map(propLine).join('\n') : 'No proposals.'));
     }
     default:
       console.log(HELP);

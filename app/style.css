@@ -144,3 +144,38 @@ h2 { font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercas
 .src a { color: var(--muted); }
 .src a:hover { color: var(--accent); }
 .blank { color: var(--muted); font: 16px var(--serif); margin-top: 30vh; text-align: center; }
+
+/* ---------- proposals ---------- */
+.review { display: block; margin-bottom: 6px; padding: 0; }
+.review:disabled { cursor: default; }
+.dots i.prop { background: var(--accent); border-color: var(--accent); opacity: 1; margin-left: 4px; }
+.proposal { border-top: 1px solid var(--ink-2); padding: 14px 0 22px; }
+.proposal + .proposal { border-top-color: var(--rule); }
+.phead { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.phead b { color: var(--ink); font-weight: 600; }
+.pnote { font: 16px/1.5 var(--serif); margin: 8px 0 0; }
+.change { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.change a { color: var(--ink-2); }
+.media { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 14px; }
+.media.one { grid-template-columns: 1fr; }
+.media img, .media video { width: 100%; border-radius: 4px; display: block; background: var(--paper-2); }
+.media .aud { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.media .aud audio { width: 100%; }
+.fileb { border: 1px solid var(--rule); background: none; border-radius: 6px; padding: 8px; text-align: left; }
+.history { margin-top: 10px; font-size: 12px; color: var(--muted); }
+.verdict { margin-top: 14px; }
+.verdict textarea {
+  width: 100%; resize: vertical; height: 54px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px;
+  background: var(--paper); outline: none; font: 14px/1.4 var(--serif);
+}
+.verdict textarea:focus { border-color: var(--muted); }
+.btns { display: flex; gap: 8px; margin-top: 8px; }
+.b { border: 1px solid var(--rule); background: var(--paper); border-radius: 6px; padding: 5px 14px; }
+.b:hover { border-color: var(--muted); }
+.b.ok { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.b.ok:hover { background: #000; }
+.b.quiet { border-color: transparent; color: var(--muted); margin-left: auto; }
+.b.quiet:hover { color: var(--accent); }
+.past { margin-top: 14px; font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; }
+.st.approved { color: var(--ink); }
+.st.rejected, .st.changes { color: var(--accent); }

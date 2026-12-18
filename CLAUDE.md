@@ -13,6 +13,24 @@ request for you. To work them:
 4. `node bin/studio.js done <request> --how "<what you changed, with the PR link>"`.
    If it can't or shouldn't be done, `drop` it with the reason.
 
+## Proposing a look
+
+The games draw their art in code. When you change how something looks or sounds
+(a plant's crown, a rock's colour, a camera angle, a shader), the director
+judges it by eye before it counts:
+
+1. Make the change on a branch or PR in the game repo. Run it and capture what it
+   looks like in the game: screenshots, a short clip, or a sound recording.
+2. `node bin/studio.js propose <model> shot1.png shot2.png --slot look --change <PR link> --note "<what changed, in plain words>"`.
+   Slots: look (default), sound, camera, shader, or another word for what needs the director's eye.
+3. It waits as pending. Check `node bin/studio.js status <proposal> --json`.
+   - `changes`: read the director's note, update the change, send a new round with
+     `node bin/studio.js revise <proposal> new-shot.png --note "<what you changed>"`.
+   - `approved`: a request opens in `todo`. Merge the change, then mark it done.
+   - `rejected`: stop; don't merge it.
+4. Never merge a look change before it is approved. Only the director approves,
+   in the app; there is no CLI command for it.
+
 Rules:
 - Never edit `library/requests.json` by hand; use the CLI.
 - Files under `library/` belong to the director. Copy them into a game repo;

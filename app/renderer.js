@@ -1,7 +1,8 @@
 // The window: kinds on the left, models in the middle, one model on the right.
 
 const SLOTS = ['image', 'sound', 'model', 'doc'];
-const S = { cat: null, kind: 'card', id: null, q: '', missing: null };
+const S = { cat: null, kind: 'card', id: null, q: '', missing: null, review: false };
+const pending = (m) => m.proposals.filter((p) => p.status === 'pending');
 
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -39,7 +40,7 @@ function rail() {
   for (const k of S.cat.kinds) {
     if (k.group !== group) box.append(h('div', { class: 'group' }, (group = k.group)));
     const n = S.cat.models.filter((m) => m.kind === k.key).length;
-    box.append(h('button', { class: 'kind' + (k.key === S.kind && !S.q ? ' on' : ''), onclick: () => pickKind(k.key) }, h('span', {}, k.label), h('span', { class: 'n' }, n)));
+    box.append(h('button', { class: 'kind' + (k.key === S.kind && !S.q && !S.review ? ' on' : ''), onclick: () => { S.review = false; pickKind(k.key); } }, h('span', {}, k.label), h('span', { class: 'n' }, n)));
   }
 
   const cov = $('#cover');
@@ -51,8 +52,12 @@ function rail() {
       h('span', {}, s), h('span', { class: 'bar' }, h('i', { style: `width:${total ? (100 * n) / total : 0}%` })), h('span', { class: 'n' }, `${n}/${total}`)));
   }
 
+  const waiting = S.cat.proposals.filter((p) => p.status === 'pending').length;
   const open = S.cat.requests.filter((r) => r.status === 'open').length;
-  $('#todo').replaceChildren(open ? h('span', {}, h('b', {}, open), open === 1 ? ' request open for agents' : ' requests open for agents') : h('span', { class: 'no' }, 'No open requests'));
+  $('#todo').replaceChildren(
+    h('button', { class: 'cov review' + (S.review ? ' on' : ''), disabled: !waiting && !S.review, onclick: () => { S.review = !S.review; const first = visible()[0]; if (first) S.id = first.id; render(); } },
+      waiting ? [h('b', {}, waiting), waiting === 1 ? ' proposal to review' : ' proposals to review'] : h('span', { class: 'no' }, 'No proposals waiting')),
+open ? h('span', {}, h('b', {}, open), open === 1 ? ' request open for agents' : ' requests open for agents') : h('span', { class: 'no' }, 'No open requests'));
 
   const t = new Date(S.cat.builtAt);
   $('#sync').replaceChildren(
@@ -71,7 +76,9 @@ function pickKind(k) {
 
 function visible() {
   const q = S.q.trim().toLowerCase();
-  let ms = q
+  let ms = S.review
+    ? S.cat.models.filter((m) => pending(m).length)
+    : q
     ? S.cat.models.filter((m) => `${m.name} ${m.key} ${m.text}`.toLowerCase().includes(q))
     : S.cat.models.filter((m) => m.kind === S.kind);
   if (S.missing) ms = ms.filter((m) => !m.props[`has_${S.missing}`]);
@@ -81,17 +88,18 @@ function visible() {
 function dots(m) {
   const open = new Set(m.requests.filter((r) => r.status === 'open').map((r) => r.slot));
   return h('span', { class: 'dots', title: SLOTS.map((s) => `${s}: ${m.props[`has_${s}`] ? 'yes' : 'no'}`).join('  ') },
-    SLOTS.map((s) => h('i', { class: (m.props[`has_${s}`] ? 'y' : '') + (open.has(s) ? ' req' : '') })));
+    SLOTS.map((s) => h('i', { class: (m.props[`has_${s}`] ? 'y' : '') + (open.has(s) ? ' req' : '') })),
+    pending(m).length ? h('i', { class: 'prop', title: 'A proposal is waiting for you' }) : null);
 }
 
 function list() {
   const ms = visible();
   $('#filters').replaceChildren(
-    S.missing ? h('span', {}, `${ms.length} without a ${S.missing} · `, h('button', { onclick: () => { S.missing = null; list(); rail(); } }, 'show all')) : S.q ? `${ms.length} found` : '',
+    S.review ? h('span', {}, `${ms.length} waiting for your eye · `, h('button', { onclick: () => { S.review = false; render(); } }, 'back')) : S.missing ? h('span', {}, `${ms.length} without a ${S.missing} · `, h('button', { onclick: () => { S.missing = null; list(); rail(); } }, 'show all')) : S.q ? `${ms.length} found` : '',
   );
   const ol = $('#models');
   ol.replaceChildren(...ms.map((m) => h('li', { class: m.id === S.id ? 'on' : '', 'data-id': m.id, onclick: () => select(m.id) },
-    h('span', { class: 'nm' }, m.name, h('span', { class: 'sub' }, S.q ? `${kindLabel(m.kind)} · ${m.key}` : m.kind === 'card' ? m.props.rarity : m.text)),
+    h('span', { class: 'nm' }, m.name, h('span', { class: 'sub' }, S.review ? `${kindLabel(m.kind)} · ${pending(m).map((p) => p.slot).join(', ')}` : S.q ? `${kindLabel(m.kind)} · ${m.key}` : m.kind === 'card' ? m.props.rarity : m.text)),
     dots(m))));
 }
 
@@ -99,7 +107,7 @@ function select(id) {
   const m = model(id);
   if (!m) return;
   S.id = id;
-  if (!S.q && m.kind !== S.kind) { S.kind = m.kind; rail(); }
+  if (!S.q && !S.review && m.kind !== S.kind) { S.kind = m.kind; rail(); }
   list();
   detail();
   $('#models li.on')?.scrollIntoView({ block: 'nearest' });
@@ -126,6 +134,8 @@ function detail() {
     h('div', { class: 'key' }, m.id),
     m.text && h('p', { class: 'text' }, m.text),
     m.risk && h('p', { class: 'risk' }, m.risk),
+
+    m.proposals.length > 0 && proposed(m),
 
     h('h2', {}, 'Assets'),
     h('div', { class: 'slots' }, SLOTS.map((s) => slot(m, s))),
@@ -177,6 +187,52 @@ function asset(m, a) {
     return h('div', { class: 'asset' }, pre, tools);
   }
   return h('div', { class: 'asset' }, tools);
+}
+
+const isVideo = (n) => /\.(mp4|mov|webm|m4v)$/i.test(n);
+
+function media(f) {
+  if (f.kind === 'image') return h('img', { src: f.url, alt: '', title: `${f.name} (double-click to open)`, ondblclick: () => window.studio.open(f.file) });
+  if (isVideo(f.name)) return h('video', { src: f.url, controls: true, loop: true, muted: true, preload: 'metadata' });
+  if (f.kind === 'sound') return h('div', { class: 'aud' }, h('audio', { src: f.url, controls: true, preload: 'metadata' }), h('span', {}, f.name));
+  return h('button', { class: 'fileb', onclick: () => window.studio.open(f.file) }, f.name);
+}
+
+function proposed(m) {
+  const live = m.proposals.filter((p) => p.status === 'pending' || p.status === 'changes');
+  const past = m.proposals.filter((p) => p.status === 'approved' || p.status === 'rejected');
+  return h('div', {},
+    live.length > 0 && [h('h2', {}, 'Proposed'), ...[...live].reverse().map((p) => proposal(m, p))],
+    past.length > 0 && h('div', { class: 'past' }, [...past].reverse().map((p) => {
+      const v = p.verdicts[p.verdicts.length - 1];
+      return h('div', {}, h('span', { class: 'st ' + p.status }, p.status), ` ${p.id} · ${p.slot} · round ${p.rounds.length}`, v.note ? ` · “${v.note}”` : '');
+    })),
+  );
+}
+
+function proposal(m, p) {
+  const r = p.rounds[p.rounds.length - 1];
+  const verdicts = p.verdicts;
+  const ta = h('textarea', { placeholder: 'Your note: what to keep, what to change…' });
+  const say = (status) => {
+    const note = ta.value.trim();
+    if (status === 'changes' && !note) { ta.focus(); ta.placeholder = 'Say what to change first…'; return; }
+    window.studio.decide(p.id, status, note).then(load, (e) => alert(e.message));
+  };
+  return h('div', { class: 'proposal' },
+    h('div', { class: 'phead' },
+      h('span', {}, h('b', {}, p.slot), ` · ${p.id} · round ${p.rounds.length} · from ${p.by}`),
+      p.status === 'changes' ? h('span', { class: 'st changes' }, 'waiting for a new round') : null),
+    r.note && h('p', { class: 'pnote' }, r.note),
+    r.change && h('div', { class: 'change' }, 'Change: ', /^https:\/\//.test(r.change) ? h('a', { href: '#', onclick: (e) => { e.preventDefault(); window.studio.link(r.change); } }, r.change) : r.change),
+    h('div', { class: 'media' + (r.mediaInfo.length === 1 ? ' one' : '') }, r.mediaInfo.map(media)),
+    verdicts.length > 0 && h('div', { class: 'history' }, verdicts.map((v) => h('div', {}, `Round ${v.round}: you said ${v.status === 'changes' ? 'change' : v.status}`, v.note ? ` — “${v.note}”` : ''))),
+    p.status === 'pending' && h('div', { class: 'verdict' }, ta,
+      h('div', { class: 'btns' },
+        h('button', { class: 'b ok', onclick: () => say('approved') }, 'Approve'),
+        h('button', { class: 'b', onclick: () => say('changes') }, 'Ask for changes'),
+        h('button', { class: 'b quiet', onclick: () => say('rejected') }, 'Reject'))),
+  );
 }
 
 function asks(m) {

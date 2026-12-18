@@ -112,3 +112,37 @@ test('catalog: a missing world file hides only its own kind', () => {
   assert.ok(c.models.some((m) => m.kind === 'weather'));
   assert.ok(!c.models.some((m) => m.kind === 'plant'));
 });
+
+test('proposals: pending until approved, changes need a new round, approval lands on the model', () => {
+  const proposals = require('../src/proposals');
+  const { tmp, cfg } = repos();
+  const shot = path.join(tmp, 'oak-autumn.png');
+  fs.writeFileSync(shot, 'png');
+  const p = proposals.propose(cfg.libraryDir, { model: 'plant:oak', media: [shot], note: 'copper leaves', change: 'https://example.test/pr/9' });
+  assert.equal(p.status, 'pending');
+  let oak = build(cfg).models.find((m) => m.id === 'plant:oak');
+  assert.equal(oak.props.has_image, false, 'pending proposals are not in the catalog');
+  assert.equal(oak.proposals.length, 1);
+
+  proposals.decide(cfg.libraryDir, p.id, 'changes', 'warmer');
+  assert.throws(() => proposals.decide(cfg.libraryDir, p.id, 'approved'), /not waiting/);
+  proposals.revise(cfg.libraryDir, p.id, { media: [shot] });
+  const done = proposals.decide(cfg.libraryDir, p.id, 'approved', 'yes');
+  assert.equal(done.rounds.length, 2);
+  oak = build(cfg).models.find((m) => m.id === 'plant:oak');
+  assert.equal(oak.props.has_image, true);
+  const req = oak.requests.find((r) => r.id === done.request);
+  assert.match(req.note, /Ship it: https:\/\/example.test\/pr\/9/);
+  assert.throws(() => proposals.propose(cfg.libraryDir, { model: 'plant:oak', media: [] }), /at least one/);
+});
+
+test('cli: propose, revise and status', () => {
+  const { tmp, cfg } = repos();
+  const env = { ...process.env, STUDIO_CARD_GAME: cfg.cardGameDir, STUDIO_WORLD_ENGINE: cfg.worldEngineDir, STUDIO_LIBRARY: cfg.libraryDir };
+  const cli = (...a) => JSON.parse(execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), ...a, '--json'], { env }).toString());
+  const shot = path.join(tmp, 's.png');
+  fs.writeFileSync(shot, 'x');
+  const p = cli('propose', 'rock:limestone', shot, '--slot', 'look', '--note', 'paler cliffs');
+  assert.equal(cli('status', p.id)[0].status, 'pending');
+  assert.throws(() => execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), 'propose', 'rock:nope', shot], { env, stdio: 'pipe' }));
+});
