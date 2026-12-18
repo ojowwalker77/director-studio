@@ -270,6 +270,29 @@ body.nonav .topbar { padding-left: 84px; }
 .sound:hover .x { display: inline-flex; }
 .sound.doc .play .ic { width: 16px; height: 16px; }
 
+/* ---------- a sound's mix ---------- */
+.mix { gap: 20px; }
+.mix > .section-head { padding-bottom: 0; }
+.mix-about, .mix .air { margin: 0; font: 13.5px/1.5 var(--sans); color: var(--ink-muted); }
+.mix-group { display: flex; flex-direction: column; }
+.mix-group > .label { padding-bottom: 6px; }
+.prop .v.slide { display: flex; align-items: center; gap: 12px; }
+.prop .v.slide input { flex: 1; min-width: 0; accent-color: var(--ink-soft); }
+.prop .v.slide .n { width: 44px; text-align: right; font: 12.5px var(--mono); color: var(--ink-muted); }
+.mix-layers { display: flex; flex-direction: column; }
+.mix-layer { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); border-radius: 0; transition: background .12s; }
+.mix-layer:first-child { border-top: 1px solid var(--line); }
+.mix-layer.over { background: var(--sunken); box-shadow: 0 0 0 8px var(--sunken); }
+.mix-layer-head { display: flex; align-items: center; gap: 12px; }
+.mix-layer-head b { width: 200px; flex: none; font: 500 12.5px var(--mono); color: var(--ink); }
+.mix-layer-head .meter { flex: 1; height: 4px; border-radius: 2px; background: var(--sunken); overflow: hidden; }
+.mix-layer-head .meter i { display: block; height: 100%; background: var(--ink-soft); border-radius: 2px; transition: width .08s; }
+.mix-layer-head .now { width: 170px; text-align: right; font: 12px var(--sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.mix-layer.off .mix-layer-head b, .mix-layer.off .now { color: var(--ink-faint); }
+.mix-layer-means { font: 13px/1.45 var(--sans); color: var(--ink-soft); }
+.mix-layer-means .hint { color: var(--ink-faint); }
+.mix-layer .sounds { padding-top: 4px; }
+
 /* ---------- proposal card ---------- */
 .card { display: flex; flex-direction: column; gap: 16px; padding: 18px 20px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
 .card.flash { box-shadow: 0 0 0 2px var(--line-strong); }

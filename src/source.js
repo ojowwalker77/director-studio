@@ -122,6 +122,13 @@ function ranges(m, L) {
       while (st > 0 && L[st - 1].trim().startsWith('///')) st--;
       return [[st, at]];
     }
+    case 'sound': {
+      // Its entry in data/sounds.json: the `{ ... }` around `"key": "<key>"` in "sounds".
+      const from = L.findIndex((l) => /"sounds"\s*:/.test(l));
+      const re = new RegExp(`"key"\\s*:\\s*"${esc(m.key)}"`);
+      const at = L.findIndex((l, i) => i > from && re.test(l));
+      return at < 0 ? [] : [block(L, at, '{', '}', L[at].search(re))];
+    }
     case 'card': {
       return find(L, q('id'));
     }

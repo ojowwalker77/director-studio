@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: studio-media:; media-src file: studio-media:; script-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' studio-media:; img-src 'self' file: data: studio-media:; media-src file: studio-media:; script-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'">
   <title>Director Studio</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -21,7 +21,9 @@
   <script src="md.js"></script>
   <script src="viewer.js"></script>
   <script src="code.js"></script>
+  <script src="mix.js"></script>
   <script src="renderer.js"></script>
+  <script src="sound.js"></script>
   <script src="board.js"></script>
 </body>
 </html>

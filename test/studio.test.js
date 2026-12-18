@@ -24,6 +24,7 @@ function repos() {
   put('world-engine/crates/we-world/src/life/plants.rs', 'plants.rs');
   put('world-engine/crates/we-world/src/weather.rs', 'weather.rs');
   put('world-engine/crates/we-world/src/land/water.rs', 'water.rs');
+  put('world-engine/crates/we-sound/data/sounds.json', 'sounds.json');
   return {
     tmp,
     cfg: { cardGameDir: path.join(tmp, 'card-game'), worldEngineDir: path.join(tmp, 'world-engine'), libraryDir: path.join(tmp, 'library') },
@@ -305,4 +306,26 @@ test('boards in the cloud: a save writes only what changed', async () => {
   assert.deepEqual(calls[0][2].map((r) => r.id), ['i1', 'i3']);
   assert.deepEqual(calls[0][2][1].data, { src: 'a.png' });
   assert.deepEqual(out.gone, ['i2']);
+});
+
+test('sound mix: same rules as the engine, recordings by layer name', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const { mix, inLayer } = require('../app/mix');
+  const file = path.join(__dirname, 'fixtures', 'sounds.json');
+  const rules = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const rule = { air: rules.air, inputs: rules.inputs, sound: rules.sounds[0] };
+  const gain = (i, key) => mix(rule, i).layers.find((l) => l.key === key).gain;
+  const rock = { hard: 0.95, loose: 0.1, grain_mm: 4, mud: 0, snow: 0, water: 0, stems: 0 };
+  assert.ok(Math.abs(20 * Math.log10(gain({ ...rock, distance_m: 2 }, 'hard') / gain({ ...rock, distance_m: 32 }, 'hard')) - 24) < 0.1);
+  assert.equal(gain(rock, 'mud'), 0);
+  assert.ok(mix(rule, { distance_m: 10, zoom: 0 }).audible);
+  assert.ok(!mix(rule, { distance_m: 10, zoom: 1 }).audible);
+  assert.ok(mix(rule, { kg: 500 }).layers[0].pitch < 1);
+  assert.ok(inLayer('hard-2.wav', 'hard') && inLayer('Hard.wav', 'hard') && !inLayer('hardwood.wav', 'hard'));
+  assert.ok(!inLayer('snowy.wav', 'snow') && inLayer('snow 3.wav', 'snow'));
+  const { cfg } = repos();
+  const step = build(cfg).models.find((m) => m.id === 'sound:footstep');
+  assert.equal(step.props.mix.sound.layers[0].key, 'hard');
+  assert.ok(source.spans(step, cfg)[0].text.includes('"footstep"'));
 });

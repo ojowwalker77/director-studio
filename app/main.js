@@ -163,15 +163,17 @@ const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.aif': 'audio/aiff', '.aiff': 'audio/aiff', '.flac': 'audio/flac',
   '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.m4v': 'video/mp4',
   '.md': 'text/markdown', '.txt': 'text/plain', '.pdf': 'application/pdf', '.html': 'text/plain' };
-async function attachFile(id, file, note = '') {
+// `name` stores the file under another name (a sound's layer prefix, say); its kind still
+// comes from the file itself.
+async function attachFile(id, file, note = '', name = '') {
   const slot = assetKind(file);
   if (!slot) throw new Error(`Not an image, sound, model or doc: ${path.basename(file)}`);
   const { project, by } = await here();
-  const r = await cloud.attach(project, by, { model: id, slot, name: path.basename(file), bytes: fs.readFileSync(file), contentType: MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', note });
+  const r = await cloud.attach(project, by, { model: id, slot, name: path.basename(String(name || '')) || path.basename(file), bytes: fs.readFileSync(file), contentType: MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', note });
   keep(project, 'files', r.file);
   return keep(project, 'requests', r.request);
 }
-ipcMain.handle('asset:attach', (_e, id, file, note) => attachFile(id, file, note || ''));
+ipcMain.handle('asset:attach', (_e, id, file, note, name) => attachFile(id, file, note || '', name || ''));
 ipcMain.handle('asset:pick', async (_e, id) => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'] });
   if (r.canceled) return [];
