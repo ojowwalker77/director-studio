@@ -37,6 +37,11 @@ async function openBoard(id) {
   delete b.base;
   B.board = b;
   B.board.view = B.board.view || { x: 0, y: 0, zoom: 1 };
+  // Links pasted before players existed turn into players now.
+  for (const it of B.board.items) {
+    const e = it.type === 'note' && embedOf((it.text || '').trim());
+    if (e) Object.assign(it, { type: 'embed', provider: e.provider, embed: e.embed, url: it.text.trim(), w: 480, h: 298 });
+  }
   B.sel = null;
   B.past = [];
   B.el.querySelector('.bname').value = b.name;
@@ -140,6 +145,13 @@ function build(it) {
   if (it.type === 'image') el.append(h('img', { src, alt: '', draggable: 'false' }));
   if (it.type === 'video') el.append(h('video', { src, controls: true, loop: true, preload: 'metadata' }));
   if (it.type === 'audio') el.append(h('div', { class: 'aname' }, it.src), h('audio', { src, controls: true, preload: 'metadata' }));
+  if (it.type === 'embed') {
+    // The bar is the handle: the player itself takes every click.
+    el.append(
+      h('div', { class: 'ebar' }, h('span', {}, it.provider), h('a', { href: '#', title: it.url, onclick: (e) => { e.preventDefault(); window.studio.link(it.url); } }, 'open')),
+      h('iframe', { src: it.embed, allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }),
+    );
+  }
   if (it.type === 'note') {
     const t = h('div', { class: 'ntext', contenteditable: 'plaintext-only', spellcheck: 'false' });
     t.textContent = it.text || '';
@@ -173,6 +185,33 @@ function place(type, src, at) {
     if (media.tagName === 'IMG') media.addEventListener('load', () => fit(media.naturalWidth, media.naturalHeight), { once: true });
     else media.addEventListener('loadedmetadata', () => fit(media.videoWidth, media.videoHeight), { once: true });
   }
+  draw();
+}
+
+// A pasted YouTube or Vimeo link becomes a player on the board.
+function embedOf(text) {
+  if (/\s/.test(text)) return null;
+  let u;
+  try { u = new URL(text); } catch { return null; }
+  const host = u.hostname.replace(/^www\.|^m\./, '');
+  let id = null;
+  if (host === 'youtu.be') id = u.pathname.slice(1);
+  else if (host === 'youtube.com' || host === 'music.youtube.com') {
+    id = u.searchParams.get('v') || (u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]{6,})/) || [])[1];
+  }
+  if (id && /^[\w-]{6,}$/.test(id)) {
+    const t = parseInt(u.searchParams.get('t') || u.searchParams.get('start') || '0', 10);
+    return { provider: 'YouTube', embed: `https://www.youtube-nocookie.com/embed/${id}${t ? `?start=${t}` : ''}` };
+  }
+  const vimeo = host === 'vimeo.com' && u.pathname.match(/^\/(\d+)/);
+  if (vimeo) return { provider: 'Vimeo', embed: `https://player.vimeo.com/video/${vimeo[1]}` };
+  return null;
+}
+
+function addEmbed(e, url, at) {
+  const it = { id: uid(), type: 'embed', provider: e.provider, embed: e.embed, url, x: at.x, y: at.y, w: 480, h: 298 };
+  mutate(() => B.board.items.push(it));
+  B.sel = it.id;
   draw();
 }
 
@@ -250,6 +289,7 @@ function wire() {
       el.classList.add('panning');
       draw();
     }
+    el.classList.add('dragging');
     el.setPointerCapture(e.pointerId);
   });
 
@@ -272,7 +312,7 @@ function wire() {
       draw();
     } else if (drag.kind === 'size') {
       const w = Math.max(60, drag.ow + p.x - drag.sx);
-      const keep = drag.it.type === 'image' || drag.it.type === 'video';
+      const keep = drag.it.type === 'image' || drag.it.type === 'video' || drag.it.type === 'embed';
       drag.it.w = w;
       drag.it.h = keep ? Math.round((w * drag.oh) / drag.ow) : Math.max(30, drag.oh + p.y - drag.sy);
       draw();
@@ -284,7 +324,7 @@ function wire() {
     if ((drag.kind === 'move' || drag.kind === 'size') && !drag.moved && drag.kind === 'move') B.past.pop();
     if (drag.kind === 'pen' && drag.s.points.length < 2) B.board.items = B.board.items.filter((i) => i !== drag.s);
     drag = null;
-    el.classList.remove('panning');
+    el.classList.remove('panning', 'dragging');
     draw();
     queueSave();
   };
@@ -324,7 +364,9 @@ function wire() {
     if (withPath.length) return addFiles(withPath, { x: c.x - 160, y: c.y - 100 });
     if (!files.length) {
       const text = e.clipboardData.getData('text/plain').trim();
-      if (text) addNote(c.x - 120, c.y - 20, text);
+      const embed = embedOf(text);
+      if (embed) addEmbed(embed, text, { x: c.x - 240, y: c.y - 150 });
+      else if (text) addNote(c.x - 120, c.y - 20, text);
     }
   });
 

@@ -250,3 +250,11 @@ body.boarding #board {
 .tool:hover { color: var(--ink); }
 .tool.on { background: var(--chosen); color: var(--ink); }
 .bhint { position: absolute; inset: 45% 0 auto; text-align: center; color: var(--muted); font: 16px var(--serif); pointer-events: none; }
+
+.it.embed { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; }
+.it.embed .ebar { display: flex; justify-content: space-between; padding: 3px 8px; font-size: 11px; color: var(--muted); cursor: grab; flex: none; }
+.it.embed .ebar a { color: var(--muted); }
+.it.embed .ebar a:hover { color: var(--ink); }
+.it.embed iframe { flex: 1; width: 100%; border: 0; background: #000; }
+#board.dragging iframe { pointer-events: none; }
+.it.embed .grip { right: 0; bottom: 0; z-index: 1; }
