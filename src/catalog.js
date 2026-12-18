@@ -216,11 +216,11 @@ function build({ cardGameDir, worldEngineDir, libraryDir }) {
 // models came from: the game repos on disk or Supabase.
 // Files and requests can be handed in (from Supabase) instead of read from the
 // local library.
-function decorate({ kinds, models, errors = [], libraryDir, assets: shared = null, requests: sharedRequests = null }) {
+function decorate({ kinds, models, errors = [], libraryDir, assets: shared = null, requests: sharedRequests = null, proposals: sharedProposals = null }) {
   const reqFile = path.join(libraryDir, 'requests.json');
   const requests = sharedRequests || (fs.existsSync(reqFile) ? JSON.parse(read(reqFile)) : []);
   const propFile = path.join(libraryDir, 'proposals.json');
-  const proposals = fs.existsSync(propFile) ? JSON.parse(read(propFile)) : [];
+  const proposals = sharedProposals || (fs.existsSync(propFile) ? JSON.parse(read(propFile)) : []);
   const byId = new Map(models.map((m) => [m.id, m]));
   for (const m of models) {
     m.backlinks = [];

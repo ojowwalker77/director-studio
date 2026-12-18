@@ -1,14 +1,13 @@
 // The Electron shell: one window, the catalog, and a watch on the game repos so
 // the app follows every git pull and every agent's change.
 
-const { app, BrowserWindow, ipcMain, shell, dialog, nativeTheme } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, nativeTheme, protocol, net } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { build, decorate, assetKind } = require('../src/catalog');
 const { connect } = require('../src/cloud');
-const store = require('../src/store');
-const proposals = require('../src/proposals');
+const { createCache } = require('../src/cache');
 const boards = require('../src/boards');
 const source = require('../src/source');
 const { config } = require('../src/config');
@@ -21,31 +20,86 @@ const prefsFile = path.join(app.getPath('userData'), 'prefs.json');
 const prefs = () => { try { return JSON.parse(fs.readFileSync(prefsFile, 'utf8')); } catch { return {}; } };
 const setPrefs = (p) => fs.writeFileSync(prefsFile, JSON.stringify({ ...prefs(), ...p }));
 
-// The signed-in person, their projects and the one open now.
-async function who() {
-  const me = await cloud.me();
-  if (!me) return null;
-  const want = prefs().project;
-  me.project = me.projects.find((p) => p.id === want) || me.projects[0] || null;
-  if (me.project) cloud.watch(me.project.id, () => win && win.webContents.send('catalog:changed'));
+const cache = createCache({ db: cloud.db, dir: path.join(app.getPath('userData'), 'cache') });
+const mediaDir = path.join(app.getPath('userData'), 'media');
+
+let changedTimer;
+const changed = () => {
+  clearTimeout(changedTimer);
+  changedTimer = setTimeout(() => win && win.webContents.send('catalog:changed'), 150);
+};
+
+// The signed-in person and their projects. Kept from the last run so Studio
+// opens at once, then checked again in the background.
+let me = prefs().me || null;
+let meChecked = false;
+async function refreshMe() {
+  me = await cloud.me();
+  meChecked = true;
+  setPrefs({ me });
   return me;
 }
+async function who() {
+  if (!me && !meChecked) await refreshMe();
+  else if (!meChecked) refreshMe().then(changed, () => {});
+  if (!me) return null;
+  const want = prefs().project;
+  const project = me.projects.find((p) => p.id === want) || me.projects[0] || null;
+  return { ...me, project };
+}
 
-// Models come from Supabase; files, requests and proposals still come from the
-// local library until they move up too.
-async function catalog() {
-  const me = await who();
-  if (!me) return { signedOut: true };
-  if (!me.project) return { me, noProject: true };
-  const [{ kinds, models }, { assets, requests }] = await Promise.all([cloud.models(me.project.id), cloud.library(me.project.id)]);
-  const c = decorate({ kinds, models, libraryDir: cfg.libraryDir, assets, requests });
-  c.me = me;
-  const url = (rel) => ({ file: path.join(cfg.libraryDir, rel), name: path.basename(rel), url: pathToFileURL(path.join(cfg.libraryDir, rel)).href });
-  for (const m of c.models) {
-    for (const p of m.proposals) for (const r of p.rounds) r.mediaInfo = r.media.map((f) => ({ ...url(f), kind: assetKind(f) }));
+// Each project's rows come from the local cache. The first open fetches
+// everything; after that only what changed since, plus live changes while
+// Studio runs.
+const synced = new Set();
+async function ensureSynced(project) {
+  cloud.watch(project, cache.tables, (table, payload) => cache.apply(project, table, payload) && changed());
+  if (!cache.hasCopy(project)) {
+    await cache.sync(project);
+    synced.add(project);
+  } else if (!synced.has(project)) {
+    synced.add(project);
+    cache.sync(project).then((n) => n && changed(), () => synced.delete(project));
   }
+}
+
+async function catalog() {
+  const who_ = await who();
+  if (!who_) return { signedOut: true };
+  if (!who_.project) return { me: who_, noProject: true };
+  const id = who_.project.id;
+  await ensureSynced(id);
+  const { kinds, models, assets, requests, proposals, docs } = cloud.shape(cache.rows(id));
+  const c = decorate({ kinds, models, libraryDir: cfg.libraryDir, assets, requests, proposals });
+  c.docs = docs;
+  c.me = who_;
   c.paths = cfg;
   return c;
+}
+
+// studio-media://m/<path in the bucket>: a stored picture, clip or sound,
+// downloaded once and then read from disk. Stored files never change in place.
+protocol.registerSchemesAsPrivileged([{ scheme: 'studio-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } }]);
+function serveMedia() {
+  protocol.handle('studio-media', async (req) => {
+    const rel = new URL(req.url).pathname.split('/').filter(Boolean).map(decodeURIComponent).join('/');
+    const out = path.join(mediaDir, rel);
+    if (!out.startsWith(mediaDir + path.sep) || rel.includes('..')) return new Response('Bad path', { status: 400 });
+    if (!fs.existsSync(out)) {
+      try {
+        const bytes = await cloud.download(rel);
+        fs.mkdirSync(path.dirname(out), { recursive: true });
+        fs.writeFileSync(`${out}.part`, bytes);
+        fs.renameSync(`${out}.part`, out);
+      } catch (err) {
+        return new Response(String(err.message || err), { status: 404 });
+      }
+    }
+    const res = await net.fetch(pathToFileURL(out).href, { headers: req.headers });
+    const headers = new Headers(res.headers);
+    headers.set('Access-Control-Allow-Origin', '*'); // so the page can fetch() media, not only show it
+    return new Response(res.body, { status: res.status, headers });
+  });
 }
 
 function watch() {
@@ -85,14 +139,24 @@ function createWindow() {
 }
 
 ipcMain.handle('catalog:get', () => catalog());
-ipcMain.handle('auth:signIn', (_e, email, password) => cloud.signIn(String(email), String(password)));
-ipcMain.handle('auth:signOut', () => cloud.signOut());
+ipcMain.handle('auth:signIn', async (_e, email, password) => {
+  await cloud.signIn(String(email), String(password));
+  return refreshMe();
+});
+ipcMain.handle('auth:signOut', async () => {
+  await cloud.signOut();
+  me = null;
+  meChecked = false;
+  synced.clear();
+  setPrefs({ me: null });
+});
+ipcMain.handle('auth:refresh', () => refreshMe());
 ipcMain.handle('project:pick', (_e, id) => setPrefs({ project: String(id) }));
 // Files, notes and requests live in Supabase.
 const here = async () => {
-  const me = await who();
-  if (!me || !me.project) throw new Error('Not signed in to a project.');
-  return { project: me.project.id, by: me.project.name || me.email };
+  const w = await who();
+  if (!w || !w.project) throw new Error('Not signed in to a project.');
+  return { project: w.project.id, by: w.project.name || w.email };
 };
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml',
   '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.aif': 'audio/aiff', '.aiff': 'audio/aiff', '.flac': 'audio/flac',
@@ -101,7 +165,9 @@ async function attachFile(id, file, note = '') {
   const slot = assetKind(file);
   if (!slot) throw new Error(`Not an image, sound, model or doc: ${path.basename(file)}`);
   const { project, by } = await here();
-  return cloud.attach(project, by, { model: id, slot, name: path.basename(file), bytes: fs.readFileSync(file), contentType: MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', note });
+  const r = await cloud.attach(project, by, { model: id, slot, name: path.basename(file), bytes: fs.readFileSync(file), contentType: MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', note });
+  keep(project, 'files', r.file);
+  return keep(project, 'requests', r.request);
 }
 ipcMain.handle('asset:attach', (_e, id, file, note) => attachFile(id, file, note || ''));
 ipcMain.handle('asset:pick', async (_e, id) => {
@@ -112,9 +178,14 @@ ipcMain.handle('asset:pick', async (_e, id) => {
   return out;
 });
 ipcMain.handle('asset:detach', async (_e, id, name) => { const { project, by } = await here(); return cloud.detach(project, by, id, name); });
-ipcMain.handle('note:add', async (_e, id, text) => { const { project, by } = await here(); return cloud.note(project, by, id, String(text)); });
-ipcMain.handle('request:drop', async (_e, rid) => { const { project, by } = await here(); return cloud.resolve(project, by, Number(String(rid).replace(/\D/g, '')), { status: 'dropped' }); });
-ipcMain.handle('proposal:decide', (_e, id, status, note) => proposals.decide(cfg.libraryDir, id, status, note));
+// What a write returns goes into the cache at once; Realtime brings the same row a moment later.
+const keep = (project, table, row) => { if (row) cache.apply(project, table, { new: row }); return row; };
+ipcMain.handle('note:add', async (_e, id, text) => { const { project, by } = await here(); return keep(project, 'requests', await cloud.note(project, by, id, String(text))); });
+ipcMain.handle('request:drop', async (_e, rid) => { const { project, by } = await here(); return keep(project, 'requests', await cloud.resolve(project, by, Number(String(rid).replace(/\D/g, '')), { status: 'dropped' })); });
+ipcMain.handle('proposal:decide', async (_e, id, status, note) => {
+  const { project } = await here();
+  return keep(project, 'proposals', await cloud.decide(project, Number(String(id).replace(/\D/g, '')), String(status), String(note || '')));
+});
 ipcMain.handle('boards:list', () => {
   if (!boards.list(cfg.libraryDir).length) boards.create(cfg.libraryDir, 'Board');
   return boards.list(cfg.libraryDir);
@@ -150,12 +221,10 @@ ipcMain.handle('source:spans', async (_e, id) => {
   try {
     return source.spans(sourceModel(id), cfg);
   } catch (err) {
-    const me = await cloud.me();
-    const project = me && (me.projects.find((p) => p.id === prefs().project) || me.projects[0]);
-    if (!project) throw err;
-    const { data } = await cloud.db.from('models').select('code').eq('project', project.id).eq('id', id).maybeSingle();
-    if (!data) throw err;
-    return data.code.map((s) => ({ ...s, snapshot: true }));
+    const w = await who();
+    const lines = w && w.project && cloud.code(cache.rows(w.project.id), id);
+    if (!lines) throw err;
+    return lines.map((s) => ({ ...s, snapshot: true }));
   }
 });
 ipcMain.handle('source:save', (_e, id, start, end, text, newText) => {
@@ -178,6 +247,7 @@ function allowEmbeds() {
 }
 
 app.whenReady().then(() => {
+  serveMedia();
   allowEmbeds();
   createWindow();
   watch();

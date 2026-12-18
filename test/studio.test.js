@@ -89,12 +89,12 @@ test('store: attach opens a request, has_sound turns on, done closes it', () => 
   assert.throws(() => store.attach(cfg.libraryDir, 'plant:oak', path.join(FX, 'rock.rs')), /Not an image/);
 });
 
-test('cli: show as JSON; requests point to Supabase', () => {
+test('cli: show as JSON; requests need a project', () => {
   const { cfg } = repos();
   const env = { ...process.env, STUDIO_CARD_GAME: cfg.cardGameDir, STUDIO_WORLD_ENGINE: cfg.worldEngineDir, STUDIO_LIBRARY: cfg.libraryDir };
   const run = (...a) => execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), ...a, '--json'], { env, stdio: 'pipe' }).toString();
   assert.equal(JSON.parse(run('show', 'card:quiet_feet')).props.rarity, 'Common');
-  assert.throws(() => run('todo'), /Supabase/);
+  assert.throws(() => run('todo'), /--project/);
 });
 
 test('catalog: a missing world file hides only its own kind', () => {
@@ -131,15 +131,10 @@ test('proposals: pending until approved, changes need a new round, approval land
   assert.throws(() => proposals.propose(cfg.libraryDir, { model: 'plant:oak', media: [] }), /at least one/);
 });
 
-test('cli: propose, revise and status', () => {
-  const { tmp, cfg } = repos();
-  const env = { ...process.env, STUDIO_CARD_GAME: cfg.cardGameDir, STUDIO_WORLD_ENGINE: cfg.worldEngineDir, STUDIO_LIBRARY: cfg.libraryDir };
-  const cli = (...a) => JSON.parse(execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), ...a, '--json'], { env }).toString());
-  const shot = path.join(tmp, 's.png');
-  fs.writeFileSync(shot, 'x');
-  const p = cli('propose', 'rock:limestone', shot, '--slot', 'look', '--note', 'paler cliffs');
-  assert.equal(cli('status', p.id)[0].status, 'pending');
-  assert.throws(() => execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), 'propose', 'rock:nope', shot], { env, stdio: 'pipe' }));
+test('cli: proposals need a project and the secret key', () => {
+  const env = { ...process.env, SUPABASE_SECRET_KEY: '' };
+  const run = (...a) => execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), ...a], { env, stdio: 'pipe' });
+  assert.throws(() => run('status'), /--project/);
 });
 
 test('boards: create, add pasted and dropped media, save, read from the CLI', () => {
@@ -215,4 +210,61 @@ test('water: one model per kind of water, with its doc line and source', () => {
   const snow = c.models.find((m) => m.id === 'water:snow');
   assert.match(snow.text, /snow lying on the ground/);
   assert.match(source.spans(snow, cfg)[0].text, /pub snow:/);
+});
+
+test('cache: first sync takes everything, later ones only changes and tombstones', async () => {
+  const { createCache } = require('../src/cache');
+  const os = require('os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cache-'));
+  const data = {
+    kinds: [{ project: 'g', key: 'rock', updated_at: '2026-01-01T00:00:00Z' }],
+    models: [{ project: 'g', id: 'rock:a', updated_at: '2026-01-01T00:00:00Z' }, { project: 'g', id: 'rock:b', updated_at: '2026-01-01T00:00:00Z' }],
+    files: [], requests: [], proposals: [], proposal_rounds: [], verdicts: [], docs: [], tombstones: [],
+  };
+  const asked = [];
+  const db = {
+    from(t) {
+      const f = { gt: null };
+      const q = {
+        select: () => q, eq: () => q, order: () => q,
+        gt: (_c, v) => { f.gt = v; return q; },
+        range: async (a, b) => {
+          asked.push([t, f.gt]);
+          const key = t === 'tombstones' ? 'at' : 'updated_at';
+          const rows = data[t].filter((r) => !f.gt || r[key] > f.gt);
+          return { data: rows.slice(a, b + 1), error: null };
+        },
+      };
+      return q;
+    },
+  };
+  const c = createCache({ db, dir });
+  assert.equal(c.hasCopy('g'), false);
+  await c.sync('g');
+  assert.equal(c.rows('g').models.length, 2);
+  assert.ok(asked.every(([, gt]) => gt === null));
+  // b is deleted, c is new, while Studio was closed.
+  data.models = data.models.filter((m) => m.id !== 'rock:b');
+  data.models.push({ project: 'g', id: 'rock:c', updated_at: new Date(Date.now() + 1000).toISOString() });
+  data.tombstones.push({ project: 'g', tbl: 'models', key: 'rock:b', at: new Date(Date.now() + 1000).toISOString() });
+  asked.length = 0;
+  await c.sync('g');
+  assert.ok(asked.every(([, gt]) => gt !== null));
+  assert.deepEqual(c.rows('g').models.map((m) => m.id).sort(), ['rock:a', 'rock:c']);
+  // Live: a new request, then its tombstone.
+  c.apply('g', 'requests', { new: { project: 'g', number: 7, note: 'x' } });
+  assert.equal(c.rows('g').requests.length, 1);
+  c.apply('g', 'tombstones', { new: { project: 'g', tbl: 'requests', key: '7' } });
+  assert.equal(c.rows('g').requests.length, 0);
+  // Saved to disk and read back by a fresh cache.
+  await new Promise((r) => setTimeout(r, 700));
+  const again = createCache({ db, dir });
+  assert.equal(again.hasCopy('g'), true);
+  assert.deepEqual(again.rows('g').models.map((m) => m.id).sort(), ['rock:a', 'rock:c']);
+  // A copy saved before a table existed starts over with a full sync.
+  const f = path.join(dir, 'g.json');
+  const saved = JSON.parse(fs.readFileSync(f, 'utf8'));
+  saved.tables = 'kinds,models';
+  fs.writeFileSync(f, JSON.stringify(saved));
+  assert.equal(createCache({ db, dir }).hasCopy('g'), false);
 });

@@ -1,7 +1,7 @@
 // The window: kinds on the left, models in the middle, one model on the right.
 
 const SLOTS = ['image', 'sound', 'model', 'doc'];
-const S = { boards: [], board: null, cat: null, kind: 'card', id: null, q: '', missing: null, review: false };
+const S = { boards: [], board: null, cat: null, kind: 'card', id: null, q: '', missing: null, review: false, lib: null, doc: null };
 const pending = (m) => m.proposals.filter((p) => p.status === 'pending');
 
 function h(tag, attrs, ...kids) {
@@ -29,11 +29,12 @@ async function load() {
     return gate(h('p', { class: 'err' }, clean(err)), h('button', { class: 'b', onclick: load }, 'Try again'));
   }
   if (cat.signedOut) return signInPage();
-  if (cat.noProject) return gate(h('p', {}, `Signed in as ${cat.me.email}, but you are not in any project yet.`), h('button', { class: 'b', onclick: load }, 'Check again'), ' ', h('button', { class: 'b', onclick: signOut }, 'Sign out'));
+  if (cat.noProject) return gate(h('p', {}, `Signed in as ${cat.me.email}, but you are not in any project yet.`), h('button', { class: 'b', onclick: () => window.studio.refresh().then(load) }, 'Check again'), ' ', h('button', { class: 'b', onclick: signOut }, 'Sign out'));
   document.body.classList.remove('gated');
   S.cat = cat;
   if (!S.cat.kinds.some((k) => k.key === S.kind)) S.kind = S.cat.kinds[0]?.key || null;
   if (!S.id || !model(S.id)) S.id = S.cat.models.find((m) => m.kind === S.kind)?.id || null;
+  if (S.lib && !S.cat.docs.some((d) => d.shelf === S.lib)) S.lib = null;
   render();
 }
 
@@ -74,6 +75,7 @@ async function signOut() {
 
 function render() {
   rail();
+  if (S.lib) return library();
   list();
   detail();
 }
@@ -106,13 +108,14 @@ function leaveBoard() {
 
 function rail() {
   boardsRail();
+  researchRail();
   const box = $('#kinds');
   box.replaceChildren();
   let group = null;
   for (const k of S.cat.kinds) {
     if (k.group !== group) box.append(h('div', { class: 'group' }, (group = k.group)));
     const n = S.cat.models.filter((m) => m.kind === k.key).length;
-    box.append(h('button', { class: 'kind' + (k.key === S.kind && !S.q && !S.review && !S.board ? ' on' : ''), onclick: () => { S.review = false; leaveBoard(); pickKind(k.key); } }, h('span', {}, k.label), h('span', { class: 'n' }, n)));
+    box.append(h('button', { class: 'kind' + (k.key === S.kind && !S.q && !S.review && !S.board && !S.lib ? ' on' : ''), onclick: () => { S.review = false; S.lib = null; leaveBoard(); pickKind(k.key); } }, h('span', {}, k.label), h('span', { class: 'n' }, n)));
   }
 
   const cov = $('#cover');
@@ -120,14 +123,14 @@ function rail() {
   const total = S.cat.models.length;
   for (const s of SLOTS) {
     const n = S.cat.models.filter((m) => m.props[`has_${s}`]).length;
-    cov.append(h('button', { class: 'cov' + (S.missing === s ? ' on' : ''), title: `Show models without a ${s}`, onclick: () => { leaveBoard(); S.missing = S.missing === s ? null : s; list(); rail(); } },
+    cov.append(h('button', { class: 'cov' + (S.missing === s ? ' on' : ''), title: `Show models without a ${s}`, onclick: () => { leaveBoard(); S.lib = null; S.missing = S.missing === s ? null : s; render(); } },
       h('span', {}, s), h('span', { class: 'bar' }, h('i', { style: `width:${total ? (100 * n) / total : 0}%` })), h('span', { class: 'n' }, `${n}/${total}`)));
   }
 
   const waiting = S.cat.proposals.filter((p) => p.status === 'pending').length;
   const open = S.cat.requests.filter((r) => r.status === 'open').length;
   $('#todo').replaceChildren(
-    h('button', { class: 'kind review' + (S.review ? ' on' : ''), disabled: !waiting && !S.review, onclick: () => { leaveBoard(); S.review = !S.review; const first = visible()[0]; if (first) S.id = first.id; render(); } },
+    h('button', { class: 'kind review' + (S.review ? ' on' : ''), disabled: !waiting && !S.review, onclick: () => { leaveBoard(); S.lib = null; S.review = !S.review; const first = visible()[0]; if (first) S.id = first.id; render(); } },
       waiting ? [h('span', {}, 'To review'), h('span', { class: 'chip' }, waiting)] : h('span', { class: 'no' }, 'No proposals waiting')),
     h('div', { class: 'reqs' }, open ? [h('span', {}, 'Open requests'), h('span', { class: 'n' }, open)] : h('span', { class: 'no' }, 'No open requests')));
 
@@ -143,6 +146,63 @@ function rail() {
     h('div', {}, `Read ${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`),
     ...S.cat.errors.map((e) => h('div', { class: 'err' }, e)),
   );
+}
+
+// Research: the docs and learning arcs, by shelf. Reading only.
+function researchRail() {
+  const box = $('#research');
+  const docs = S.cat?.docs || [];
+  if (!docs.length) return box.replaceChildren();
+  const shelves = [...new Set(docs.map((d) => d.shelf))].sort();
+  box.replaceChildren(h('div', { class: 'group' }, 'Research'),
+    ...shelves.map((s) => h('button', { class: 'kind' + (S.lib === s && !S.board ? ' on' : ''), onclick: () => pickShelf(s) },
+      h('span', {}, s), h('span', { class: 'n' }, docs.filter((d) => d.shelf === s).length))));
+}
+
+function pickShelf(s) {
+  leaveBoard();
+  S.review = false;
+  S.missing = null;
+  S.lib = s;
+  S.q = '';
+  $('#q').value = '';
+  S.doc = shelfDocs()[0]?.id || null;
+  render();
+}
+
+function shelfDocs() {
+  const q = S.q.trim().toLowerCase();
+  const docs = S.cat.docs;
+  if (!q) return docs.filter((d) => d.shelf === S.lib);
+  return docs.filter((d) => `${d.title} ${d.summary} ${d.tags.join(' ')} ${d.body}`.toLowerCase().includes(q));
+}
+
+function openDoc(id) {
+  S.doc = id;
+  library();
+  $('#models li.on')?.scrollIntoView({ block: 'nearest' });
+  $('#detail').scrollTop = 0;
+}
+
+function library() {
+  const ds = shelfDocs();
+  if (!ds.some((d) => d.id === S.doc)) S.doc = ds[0]?.id || null;
+  $('#filters').replaceChildren(S.q ? `${ds.length} found in research` : '');
+  $('#models').replaceChildren(...ds.map((d) => h('li', { class: d.id === S.doc ? 'on' : '', onclick: () => openDoc(d.id) },
+    h('span', { class: 'nm' }, d.title, h('span', { class: 'sub' }, S.q ? d.shelf : d.summary)))));
+
+  const box = $('#detail');
+  const d = S.cat.docs.find((x) => x.id === S.doc);
+  if (!d) return box.replaceChildren(h('div', { class: 'blank' }, 'Nothing here yet.'));
+  box.dataset.id = `doc:${d.id}`;
+  const when = d.date ? new Date(`${d.date}T12:00:00`).toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }) : null;
+  box.replaceChildren(h('header', { class: 'topbar' }, h('span', { class: 'crumb' }, 'Research'), h('span', { class: 'sep' }, '/'), h('span', {}, d.shelf)),
+    h('div', { class: 'wrap' },
+      h('div', { class: 'kicker' }, [d.kind === 'arc' ? 'Learning arc' : null, when].filter(Boolean).join(' · ')),
+      h('h1', {}, d.title),
+      d.summary && h('p', { class: 'text' }, d.summary),
+      d.source && h('div', { class: 'src' }, h('a', { href: '#', onclick: (e) => { e.preventDefault(); window.studio.link(d.source); } }, 'Open the original')),
+      h('article', { class: 'doc' }, window.md(d.body))));
 }
 
 function pickKind(k) {
@@ -334,16 +394,16 @@ function asks(m) {
   );
 }
 
-$('#q').addEventListener('input', (e) => { S.q = e.target.value; rail(); list(); });
+$('#q').addEventListener('input', (e) => { S.q = e.target.value; rail(); if (S.lib) library(); else list(); });
 document.addEventListener('keydown', (e) => {
   if (S.board) return;
   if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); $('#q').focus(); $('#q').select(); }
   if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
-    const ms = visible();
-    const i = ms.findIndex((m) => m.id === S.id);
-    const n = ms[Math.max(0, Math.min(ms.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+    const step = (xs, cur) => xs[Math.max(0, Math.min(xs.length - 1, xs.findIndex((x) => x.id === cur) + (e.key === 'ArrowDown' ? 1 : -1)))];
+    if (S.lib) { const d = step(shelfDocs(), S.doc); if (d) openDoc(d.id); return; }
+    const n = step(visible(), S.id);
     if (n) select(n.id);
   }
 });

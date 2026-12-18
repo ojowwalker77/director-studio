@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: https://*.supabase.co; media-src file: https://*.supabase.co; script-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data: studio-media:; media-src file: studio-media:; script-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'">
   <title>Director Studio</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -11,6 +11,7 @@
   <nav id="rail">
     <div class="brand">Studio</div>
     <div id="boards"></div>
+    <div id="research"></div>
     <div id="kinds"></div>
     <div id="cover"></div>
     <div id="todo"></div>
@@ -23,6 +24,7 @@
   </section>
   <main id="detail"></main>
   <div id="gate"></div>
+  <script src="md.js"></script>
   <script src="viewer.js"></script>
   <script src="code.js"></script>
   <script src="renderer.js"></script>

@@ -5,7 +5,7 @@
 const path = require('path');
 const { build, KINDS, ASSETS } = require('../src/catalog');
 const store = require('../src/store');
-const proposals = require('../src/proposals');
+const { agent } = require('../src/agent');
 const boards = require('../src/boards');
 const { config } = require('../src/config');
 
@@ -15,7 +15,13 @@ const HELP = `studio: game models, their props, links and assets
   studio list [kind] [--missing SLOT]  models, optionally only those without an image|sound|model|doc
   studio show <id>                     one model: props, links, assets, requests
   studio gaps                          asset coverage per kind
-  Requests (todo, done, drop, note, attach) live in Supabase: see CLAUDE.md.
+  Requests and proposals live in Supabase: add --project <name> (or set
+  STUDIO_PROJECT). The CLI acts through Studio's saved sign-in on this
+  computer, or SUPABASE_SECRET_KEY (environment or .env.local).
+  studio todo                          open requests from the director
+  studio note <id> <text>              ask for something in words (opens a request)
+  studio done <request..> [--how T]    mark requests done, saying what changed
+  studio drop <request..> [--how T]    close requests without doing them
 
   Proposals: a look you offer for a model, with media that show it in the
   game. The director approves it in the app; until then it is not in the catalog.
@@ -48,8 +54,9 @@ function args(argv) {
   return { pos, flags };
 }
 
-function main(argv) {
+async function main(argv) {
   const { pos, flags } = args(argv);
+  const project = flags.project || process.env.STUDIO_PROJECT;
   const cfg = config();
   const cat = () => build(cfg);
   const out = (data, text) => console.log(flags.json ? JSON.stringify(data, null, 2) : text(data));
@@ -105,27 +112,34 @@ function main(argv) {
       });
       return out(rows, (r) => ['kind      total  image sound model doc', ...r.map((x) => `${x.kind.padEnd(9)} ${String(x.total).padStart(5)}  ${[x.image, x.sound, x.model, x.doc].map((n) => String(n).padStart(5)).join(' ')}`)].join('\n'));
     }
-    case 'todo':
-    case 'attach':
-    case 'note':
+    case 'todo': {
+      const rs = await (await agent(project)).todo();
+      return out(rs, (d) => (d.length ? d.map(reqLine).join('\n') : 'Nothing open.'));
+    }
+    case 'note': {
+      const r = await (await agent(project)).note(pos[1], pos.slice(2).join(' '), flags.by || 'agent');
+      return out(r, reqLine);
+    }
     case 'done':
-    case 'drop':
-      throw new Error('Requests and attached files live in Supabase now. See CLAUDE.md for the queries.');
+    case 'drop': {
+      const rs = await (await agent(project)).resolve(pos.slice(1), { status: pos[0] === 'done' ? 'done' : 'dropped', how: flags.how || '', by: flags.by || 'agent' });
+      return out(rs, (d) => d.map(reqLine).join('\n'));
+    }
+    case 'attach':
+      throw new Error('Attach files in Studio, or upload with the Storage API (see CLAUDE.md).');
     case 'propose': {
-      find(cat(), pos[1]);
-      const p = proposals.propose(cfg.libraryDir, {
+      const p = await (await agent(project)).propose({
         model: pos[1], slot: flags.slot || 'look', media: pos.slice(2).map((f) => path.resolve(f)),
         note: flags.note || '', change: flags.change || '', by: flags.by || 'agent',
       });
       return out(p, propLine);
     }
     case 'revise': {
-      const p = proposals.revise(cfg.libraryDir, pos[1], { media: pos.slice(2).map((f) => path.resolve(f)), note: flags.note || '', change: flags.change || '' });
+      const p = await (await agent(project)).revise(pos[1], { media: pos.slice(2).map((f) => path.resolve(f)), note: flags.note || '', change: flags.change || '' });
       return out(p, propLine);
     }
     case 'status': {
-      let ps = proposals.load(cfg.libraryDir);
-      if (pos[1]) ps = ps.filter((p) => p.id === pos[1]);
+      const ps = await (await agent(project)).status(pos[1]);
       return out(ps, (d) => (d.length ? d.map(propLine).join('\n') : 'No proposals.'));
     }
     case 'boards': {
@@ -143,9 +157,7 @@ function main(argv) {
   }
 }
 
-try {
-  main(process.argv.slice(2));
-} catch (e) {
+main(process.argv.slice(2)).catch((e) => {
   console.error(e.message);
   process.exit(1);
-}
+});
