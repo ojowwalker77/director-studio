@@ -370,7 +370,12 @@ function proposal(m, p) {
   const say = (status) => {
     const note = ta.value.trim();
     if (status === 'changes' && !note) { ta.focus(); ta.placeholder = 'Say what to change first…'; return; }
-    window.studio.decide(p.id, status, note).then(load, (e) => alert(e.message));
+    // Show the verdict now; the write to the shared project follows behind.
+    p.status = status;
+    p.verdicts.push({ status, note, round: p.rounds.length, at: new Date().toISOString() });
+    if (S.review) { const next = visible()[0]; S.id = next ? next.id : S.id; }
+    render();
+    window.studio.decide(p.id, status, note).then(load, (e) => { alert(e.message); load(); });
   };
   return h('div', { class: 'proposal' },
     h('div', { class: 'phead' },
