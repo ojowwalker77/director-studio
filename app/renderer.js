@@ -9,7 +9,7 @@ const S = {
   doc: null,
   board: null,
   boards: [],
-  open: new Set(), // model kinds unfolded in the sidebar
+  open: new Set(), // model kinds unfolded in the sidebar, plus @board and @sound
   q: '',
   finding: false,
   cat: null,
@@ -143,6 +143,7 @@ async function loadBoards() {
 function go(place, extra = {}) {
   if (S.place === 'board' && place !== 'board') loadBoards().then(nav);
   Object.assign(S, { place }, extra);
+  if (place === 'board' || place === 'sound') S.open.add('@' + place);
   render();
   $('#main .scroll')?.scrollTo(0, 0);
 }
@@ -196,18 +197,28 @@ function nav() {
   const place = (key, ic, label, n, onclick) => h('button', { class: 'nav' + (S.place === key || (key === 'research' && S.place === 'doc') ? ' on' : ''), onclick },
     icon(ic), h('span', { class: 'lab' }, label), h('span', { class: 'n' }, n || ''));
   const many = me.projects.length > 1;
-  const boards = S.place === 'board'
-    ? [...S.boards.map((b) => h('button', { class: 'nav model' + (S.board === b.id ? ' on' : ''), onclick: () => showBoard(b.id) }, h('span', { class: 'lab' }, b.name))),
-      h('button', { class: 'nav model add', onclick: () => showBoard(null) }, icon('plus'), h('span', { class: 'lab' }, 'New board'))]
-    : [];
+  // Boards and Sound fold like a model group: chevron, count, plain rows beneath.
+  const fold = (key, label, n, opening, rows) => {
+    const open = S.open.has('@' + key);
+    return [
+      h('button', { class: 'nav group', onclick: () => { if (open) { S.open.delete('@' + key); nav(); } else { S.open.add('@' + key); opening(); } } },
+        icon(open ? 'chevron-down' : 'chevron-right'), h('span', { class: 'lab' }, label), h('span', { class: 'n' }, n)),
+      ...(open ? rows() : []),
+    ];
+  };
+  const openBoard = () => (S.place === 'board' ? nav() : showBoard(S.board && S.boards.some((b) => b.id === S.board) ? S.board : S.boards[0]?.id));
+  const boardRows = () => [
+    ...S.boards.map((b) => h('button', { class: 'nav model' + (S.place === 'board' && S.board === b.id ? ' on' : ''), onclick: () => showBoard(b.id) }, h('span', { class: 'lab' }, b.name))),
+    h('button', { class: 'nav model add', onclick: () => showBoard(null) }, icon('plus'), h('span', { class: 'lab' }, 'New board')),
+  ];
+  const sounds = soundModels();
+  const soundRows = () => sounds.map((x) => h('button', { class: 'nav model' + (S.place === 'sound' && (S.sound || sounds[0]?.id) === x.id ? ' on' : ''), onclick: () => go('sound', { sound: x.id }) }, h('span', { class: 'lab' }, x.name)));
   $('#places').replaceChildren(
     h('button', { class: 'game', title: many ? 'Switch project' : me.project.title, onclick: many ? (e) => popMenu(e.currentTarget, me.projects.map((p) => h('button', { class: p.id === me.project.id ? 'on' : '', onclick: async () => { await window.studio.pickProject(p.id); S.id = null; load(); } }, p.title))) : null },
       h('span', { class: 'mark' }, (me.project.title || '?')[0].toUpperCase()), h('span', { class: 'name' }, me.project.title), many && icon('chevron-down')),
     place('requests', 'request', 'Open requests', open, () => go('requests')),
-    place('board', 'board', 'Boards', '', () => (S.place === 'board' ? null : showBoard(S.board && S.boards.some((b) => b.id === S.board) ? S.board : S.boards[0]?.id))),
-    ...boards,
-    place('sound', 'sound', 'Sound', '', () => go('sound')),
-    ...(S.place === 'sound' ? soundModels().map((x) => h('button', { class: 'nav model' + ((S.sound || soundModels()[0]?.id) === x.id ? ' on' : ''), onclick: () => go('sound', { sound: x.id }) }, h('span', { class: 'lab' }, x.name))) : []),
+    ...fold('board', 'Boards', S.boards.length, openBoard, boardRows),
+    ...fold('sound', 'Sound', sounds.length, () => (S.place === 'sound' ? nav() : go('sound')), soundRows),
     place('research', 'book', 'Research', '', () => go('research')),
   );
 
