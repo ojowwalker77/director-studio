@@ -555,3 +555,12 @@ body.gated #gate { display: flex; position: fixed; inset: 0; align-items: center
 .gate-in input:focus { border-color: var(--ink-faint); }
 .gate-in .btn { align-self: flex-start; margin-top: 4px; }
 .gate-in .err { color: var(--rejected); min-height: 1.5em; margin: 0; }
+
+/* One by one: each model's first picture, large, with its notes beneath. */
+.art-count { font: 13px var(--sans); color: var(--ink-muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.art-stage { display: flex; align-items: center; justify-content: center; height: min(66vh, 720px); margin: 0 24px; border-radius: 10px; background: var(--sunken); overflow: hidden; }
+.art-stage img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; cursor: zoom-in; }
+.art-page { padding-top: 28px; gap: 28px; }
+.art-meta { margin: 0; font: 13px var(--sans); color: var(--ink-faint); }
+.art-meta a { color: var(--ink-muted); }
+.art-meta a:hover { color: var(--ink); }

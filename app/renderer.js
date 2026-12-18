@@ -4,7 +4,8 @@
 // work straight onto models; nothing waits for review.
 
 const S = {
-  place: 'model', // requests | model | board | research | sound | doc
+  place: 'model', // requests | model | board | research | sound | doc | art
+  art: null, // the model on show in One by one
   id: null, // the model on show
   doc: null,
   board: null,
@@ -174,6 +175,7 @@ function render() {
   if (S.place === 'sound') return main.replaceChildren(...soundScreen());
   if (S.place === 'doc') return main.replaceChildren(...docPage());
   if (S.place === 'board') return main.replaceChildren(...boardScreen());
+  if (S.place === 'art') return main.replaceChildren(...artScreen());
   main.replaceChildren(...modelPage());
 }
 
@@ -217,6 +219,7 @@ function nav() {
     h('button', { class: 'game', title: many ? 'Switch project' : me.project.title, onclick: many ? (e) => popMenu(e.currentTarget, me.projects.map((p) => h('button', { class: p.id === me.project.id ? 'on' : '', onclick: async () => { await window.studio.pickProject(p.id); S.id = null; load(); } }, p.title))) : null },
       h('span', { class: 'mark' }, (me.project.title || '?')[0].toUpperCase()), h('span', { class: 'name' }, me.project.title), many && icon('chevron-down')),
     place('requests', 'request', 'Open requests', open, () => go('requests')),
+    place('art', 'image', 'One by one', artList().length, () => go('art')),
     ...fold('board', 'Boards', S.boards.length, openBoard, boardRows),
     ...fold('sound', 'Sound', sounds.length, () => (S.place === 'sound' ? nav() : go('sound')), soundRows),
     place('research', 'book', 'Research', '', () => go('research')),
@@ -450,6 +453,55 @@ function notesSection(m) {
   return h('div', { class: 'notes' }, h('div', { class: 'label' }, 'Notes'), field);
 }
 
+// ---------- one by one ----------
+
+// Every model that has a picture, in sidebar order, each with its first picture only.
+function artList() {
+  const out = [];
+  for (const k of S.cat.kinds) {
+    for (const m of S.cat.models) {
+      if (m.kind !== k.key) continue;
+      const pic = m.assets.find((a) => a.kind === 'image' && !isVideo(a.name));
+      if (pic) out.push({ m, pic });
+    }
+  }
+  return out;
+}
+
+function artStep(d) {
+  const list = artList();
+  if (!list.length) return;
+  const i = Math.max(0, list.findIndex((x) => x.m.id === S.art));
+  S.art = list[(i + d + list.length) % list.length].m.id;
+  render();
+  $('#main .scroll')?.scrollTo(0, 0);
+}
+
+function artScreen() {
+  const list = artList();
+  if (!list.length) return [topbar(h('div', { class: 'crumbs' }, h('span', { class: 'here' }, 'One by one'))), h('div', { class: 'scroll' }, h('div', { class: 'page narrow' }, h('div', { class: 'blank' }, 'No model has a picture yet.')))];
+  let i = list.findIndex((x) => x.m.id === S.art);
+  if (i < 0) { i = 0; S.art = list[0].m.id; }
+  const { m, pic } = list[i];
+  const more = m.assets.filter((a) => a.kind === 'image' && !isVideo(a.name)).length - 1;
+  return [
+    topbar(h('div', { class: 'crumbs' }, h('span', {}, 'One by one'), icon('chevron-right'), h('span', {}, kindLabel(m.kind)), icon('chevron-right'), h('span', { class: 'here' }, m.name)),
+      h('span', { class: 'art-count' }, `${i + 1} of ${list.length}`),
+      ibtn('chevron-left', 'Previous (←)', () => artStep(-1)),
+      ibtn('chevron-right', 'Next (→)', () => artStep(1))),
+    h('div', { class: 'scroll' },
+      h('div', { class: 'art-stage' },
+        h('img', { src: pic.url, alt: '', draggable: 'false', title: 'Open full size', onclick: () => viewPictures([{ url: pic.url, name: pic.name }], 0, { title: m.name }) })),
+      h('div', { class: 'page narrow art-page' },
+        h('div', { class: 'intro' },
+          h('h1', {}, m.name),
+          pic.note && h('p', { class: 'desc' }, pic.note),
+          h('p', { class: 'art-meta' }, more > 0 ? `First of ${more + 1} pictures. ` : '',
+            h('a', { href: '#', onclick: (e) => { e.preventDefault(); select(m.id); } }, 'Open the model'))),
+        notesSection(m))),
+  ];
+}
+
 // ---------- open requests ----------
 
 function requests() {
@@ -534,6 +586,11 @@ document.addEventListener('keydown', (e) => {
   if (!S.cat || document.querySelector('.viewer')) return;
   if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); find(true); return; }
   if ((e.metaKey || e.ctrlKey) && e.key === '\\') { e.preventDefault(); sidebar(document.body.classList.contains('nonav')); return; }
+  if (S.place === 'art' && !/INPUT|TEXTAREA/.test(e.target.tagName) && !e.target.isContentEditable && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    e.preventDefault();
+    artStep(e.key === 'ArrowRight' ? 1 : -1);
+    return;
+  }
   if (S.place !== 'model' || /INPUT|TEXTAREA/.test(e.target.tagName) || e.target.isContentEditable) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     const ids = [...document.querySelectorAll('#models .nav.model')].map((b) => b.dataset.id);
