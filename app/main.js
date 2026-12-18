@@ -8,6 +8,7 @@ const { pathToFileURL } = require('url');
 const { build, assetKind } = require('../src/catalog');
 const store = require('../src/store');
 const proposals = require('../src/proposals');
+const boards = require('../src/boards');
 const { config } = require('../src/config');
 
 const cfg = config();
@@ -70,6 +71,15 @@ ipcMain.handle('asset:detach', (_e, id, name) => store.detach(cfg.libraryDir, id
 ipcMain.handle('note:add', (_e, id, text) => store.note(cfg.libraryDir, id, text, { by: 'director' }));
 ipcMain.handle('request:drop', (_e, rid) => store.resolve(cfg.libraryDir, rid, { status: 'dropped', by: 'director' }));
 ipcMain.handle('proposal:decide', (_e, id, status, note) => proposals.decide(cfg.libraryDir, id, status, note));
+ipcMain.handle('boards:list', () => {
+  if (!boards.list(cfg.libraryDir).length) boards.create(cfg.libraryDir, 'Board');
+  return boards.list(cfg.libraryDir);
+});
+ipcMain.handle('board:get', (_e, id) => ({ ...boards.get(cfg.libraryDir, id), base: pathToFileURL(boards.dir(cfg.libraryDir, id) + path.sep).href }));
+ipcMain.handle('board:create', (_e, name) => boards.create(cfg.libraryDir, name));
+ipcMain.handle('board:save', (_e, id, b) => boards.save(cfg.libraryDir, id, b));
+ipcMain.handle('board:file', (_e, id, file) => boards.addFile(cfg.libraryDir, id, file));
+ipcMain.handle('board:bytes', (_e, id, name, bytes) => boards.addBytes(cfg.libraryDir, id, name, bytes));
 ipcMain.handle('file:text', (_e, file) => fs.readFileSync(file, 'utf8').slice(0, 20000));
 ipcMain.handle('link:open', (_e, url) => /^https:\/\//.test(url) && shell.openExternal(url));
 ipcMain.handle('file:open', (_e, file) => shell.openPath(file));
