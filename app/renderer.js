@@ -176,6 +176,7 @@ function render() {
   if (S.place === 'review') return main.replaceChildren(...review());
   if (S.place === 'requests') return main.replaceChildren(...requests());
   if (S.place === 'research') return main.replaceChildren(...research());
+  if (S.place === 'sound') return main.replaceChildren(...soundScreen());
   if (S.place === 'doc') return main.replaceChildren(...docPage());
   if (S.place === 'board') return main.replaceChildren(...boardScreen());
   main.replaceChildren(...modelPage());
@@ -213,6 +214,7 @@ function nav() {
     place('requests', 'request', 'Open requests', open, () => go('requests')),
     place('board', 'board', 'Boards', '', () => (S.place === 'board' ? null : showBoard(S.board && S.boards.some((b) => b.id === S.board) ? S.board : S.boards[0]?.id))),
     ...boards,
+    place('sound', 'sound', 'Sound', '', () => go('sound')),
     place('research', 'book', 'Research', '', () => go('research')),
   );
 
