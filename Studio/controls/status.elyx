@@ -1,0 +1,74 @@
+import "tokens/colors.elyx" as colors
+import "tokens/type.elyx" as typeface
+
+// Review status: the only colour in the app. Waiting is neutral.
+@variants(approvedStatus, changesStatus, rejectedStatus)
+export status = frame {
+  left: 0px,
+  top: 0px,
+  height: 22px,
+  layout: {stack: {align-items: .center, item-gap: 6px}},
+  fill: colors.color.sunken,
+  corner-radius: 11px,
+  padding: [0px, 9px, 0px, 8px],
+  children: [dot, label],
+
+  dot = shape {
+    width: 6px,
+    height: 6px,
+    fill: colors.color.ink-faint,
+    type: .ellipse
+  }
+
+  label = text {
+    fill: colors.color.ink-muted,
+    contents: "Waiting for you",
+    font-size: 12,
+    font-family: typeface.font.sans
+  }
+}
+
+export approvedStatus = frame : status {
+  left: 160px,
+  top: 0px,
+  fill[0].color: colors.color.approved-soft,
+
+  label {
+    fill[0].color: colors.color.approved,
+    contents: "Approved"
+  }
+
+  dot {
+    fill[0].color: colors.color.approved
+  }
+}
+
+export changesStatus = frame : status {
+  left: 280px,
+  top: 0px,
+  fill[0].color: colors.color.changes-soft,
+
+  label {
+    fill[0].color: colors.color.changes,
+    contents: "Changes asked"
+  }
+
+  dot {
+    fill[0].color: colors.color.changes
+  }
+}
+
+export rejectedStatus = frame : status {
+  left: 420px,
+  top: 0px,
+  fill[0].color: colors.color.rejected-soft,
+
+  label {
+    fill[0].color: colors.color.rejected,
+    contents: "Rejected"
+  }
+
+  dot {
+    fill[0].color: colors.color.rejected
+  }
+}

@@ -1,0 +1,20 @@
+import "tokens/colors.elyx" as colors
+import "resources/assets/icons/plus.svg" as plusIcon
+
+// Quiet icon-only button: no fill at rest, muted glyph, 28px hit area.
+export iconButton = frame {
+  left: 0px,
+  top: 0px,
+  width: 28px,
+  height: 28px,
+  layout: {stack: {justify-content: .center, align-items: .center}},
+  corner-radius: 6px,
+  children: glyph,
+
+  glyph = asset {
+    width: 18px,
+    height: 18px,
+    fill: colors.color.ink-muted,
+    contents: plusIcon
+  }
+}

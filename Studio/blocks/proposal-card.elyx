@@ -1,0 +1,219 @@
+import "tokens/colors.elyx" as colors
+import "controls/media.elyx" as media
+import "tokens/type.elyx" as typeface
+import "controls/button.elyx" as buttons
+import "resources/assets/icons/check.svg" as checkIcon
+import "controls/status.elyx" as statuses
+import "resources/assets/icons/chevron-right.svg" as chevronRightIcon
+
+// One proposal to judge: what changed, the pictures side by side (before, after), who made it, and the three verdicts. Clicking a picture opens it full-window.
+export proposalCard = frame {
+  left: 0px,
+  top: 0px,
+  width: 760px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 16px}},
+  fill: colors.color.surface,
+  border: colors.color.line,
+  corner-radius: 14px,
+  padding: [18px, 20px, 20px],
+  children: [head, summary, pictures, more, foot],
+
+  head = frame {
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 6px}},
+    children: [placeRow, title, byline],
+
+    placeRow = frame {
+      layout: {stack: {justify-content: .space-between, align-items: .center}},
+      children: [crumbs, state],
+
+      crumbs = frame {
+        layout: {stack: {align-items: .center, item-gap: 4px}},
+        children: [groupName, crumbChevron, modelName],
+
+        groupName = text {
+          fill: colors.color.ink-muted,
+          contents: "Rocks",
+          font-size: 12.5,
+          font-family: typeface.font.sans
+        }
+
+        crumbChevron = asset {
+          width: 12px,
+          height: 12px,
+          fill: colors.color.ink-faint,
+          contents: chevronRightIcon
+        }
+
+        modelName = text {
+          fill: colors.color.ink-muted,
+          contents: "Granite boulder",
+          font-size: 12.5,
+          font-family: typeface.font.sans
+        }
+      }
+
+      state = frame : statuses.status {}
+    }
+
+    title = text {
+      width: 100%,
+      fill: colors.color.ink,
+      contents: "Weathered surface, fewer bright highlights",
+      font-size: 20,
+      font-family: typeface.font.serif
+    }
+
+    byline = frame {
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [avatar, author, posted],
+
+      avatar = frame {
+        width: 20px,
+        height: 20px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        fill: colors.color.hover,
+        corner-radius: 10px,
+        children: initials,
+
+        initials = text {
+          fill: colors.color.ink-soft,
+          contents: "JL",
+          font-size: 9,
+          font-family: typeface.font.sans,
+          font-style: "Medium"
+        }
+      }
+
+      author = text {
+        fill: colors.color.ink-soft,
+        contents: "Jonas Lind, environment art",
+        font-size: 13,
+        font-family: typeface.font.sans
+      }
+
+      posted = text {
+        fill: colors.color.ink-faint,
+        contents: "2 hours ago",
+        font-size: 13,
+        font-family: typeface.font.sans
+      }
+    }
+  }
+
+  summary = text {
+    width: 100%,
+    fill: colors.color.ink-soft,
+    contents: "Took the shine off so it sits with the cliffs behind it. The moss now only grows on the side facing north.",
+    font-size: 14,
+    font-family: typeface.font.sans,
+    line-height: 1.5
+  }
+
+  pictures = frame {
+    layout: {stack: {item-gap: 8px}},
+    children: [before, after],
+
+    before = frame : media.shot {
+      width: 100%,
+      height: 224px,
+
+      tag {
+        display: .visible
+      }
+    }
+
+    after = frame : media.shot {
+      width: 100%,
+      height: 224px,
+
+      art {
+        subject {
+          fill[0].linear-gradient.stops[1].color: rgb(29.8039%, 30.1961%, 30.5882%),
+          fill[0].linear-gradient.stops[0].color: rgb(54.902%, 55.2941%, 55.6863%)
+        }
+
+        glint {
+          opacity: 0.08
+        }
+      }
+
+      tag {
+        tagLabel {
+          contents: "After"
+        }
+
+        display: .visible
+      }
+    }
+  }
+
+  more = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [extraClip, extraShot, moreNote],
+
+    extraClip = frame : media.clip {
+      width: 96px,
+      height: 60px,
+      corner-radius: 6px,
+
+      badge {
+        left: 6px,
+        bottom: 6px,
+
+        badgeGlyph {
+          width: 9px,
+          height: 9px
+        }
+
+        height: 18px,
+
+        badgeTime {
+          font-size: 10
+        }
+
+        padding-top: 0px,
+        padding-left: 4px,
+        padding-bottom: 0px,
+        padding-right: 5px
+      }
+    }
+
+    extraShot = frame : media.shot {
+      width: 96px,
+      height: 60px,
+      corner-radius: 6px
+    }
+
+    moreNote = text {
+      fill: colors.color.ink-muted,
+      contents: "In the quarry at dusk, and close up",
+      font-size: 12.5,
+      font-family: typeface.font.sans
+    }
+  }
+
+  foot = frame {
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    padding: [4px, 0px, 0px],
+    children: [approve, askChanges, reject],
+
+    approve = frame : buttons.primaryButton {
+      glyph {
+        display: .visible,
+        contents: checkIcon
+      }
+    }
+
+    askChanges = frame : buttons.button {
+      label {
+        contents: "Ask for changes"
+      }
+    }
+
+    reject = frame : buttons.quietButton {
+      label {
+        contents: "Reject"
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+@context(appearance="dark")
+file {}
+
+// Dark appearance: neutral charcoal greys, no warm tint.
+export colorDark = tokens {
+  canvas: rgb(7.8431%, 7.8431%, 7.8431%),
+  window: rgb(11.7647%, 11.7647%, 11.7647%),
+  sidebar: rgb(9.4118%, 9.4118%, 9.4118%),
+  surface: rgb(14.902%, 14.902%, 14.902%),
+  sunken: rgb(13.3333%, 13.3333%, 13.3333%),
+  hover: rgb(17.2549%, 17.2549%, 17.2549%),
+  selected: rgb(20%, 20%, 20%),
+  line: rgb(20%, 20%, 20%),
+  line-strong: rgb(26.6667%, 26.6667%, 26.6667%),
+  ink: .whitesmoke,
+  ink-soft: rgb(83.1373%, 83.1373%, 83.1373%),
+  ink-muted: rgb(63.9216%, 63.9216%, 63.9216%),
+  ink-faint: rgb(41.9608%, 41.9608%, 41.9608%),
+  on-ink: rgb(10.1961%, 10.1961%, 10.1961%),
+  approved: rgb(55.2941%, 72.1569%, 54.1176%),
+  approved-soft: rgb(18.4314%, 22.7451%, 17.6471%),
+  changes: rgb(85.098%, 65.8824%, 37.2549%),
+  changes-soft: rgb(24.7059%, 20.7843%, 14.1176%),
+  rejected: rgb(85.8824%, 54.1176%, 47.0588%),
+  rejected-soft: rgb(25.8824%, 17.2549%, 15.2941%),
+  scrim: rgb(3.9216%, 3.9216%, 3.9216%, 96.0784%),
+  scrim-ink: .whitesmoke
+}

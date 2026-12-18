@@ -1,0 +1,360 @@
+import "tokens/colors.elyx" as colors
+import "controls/icon-button.elyx" as buttons
+import "tokens/type.elyx" as typeface
+import "controls/nav-item.elyx" as nav
+import "resources/assets/icons/sidebar.svg" as sidebarIcon
+import "resources/assets/icons/search.svg" as searchIcon
+import "resources/assets/icons/request.svg" as requestIcon
+import "resources/assets/icons/board.svg" as boardIcon
+import "resources/assets/icons/book.svg" as bookIcon
+import "resources/assets/icons/chevron-down.svg" as chevronDownIcon
+import "resources/assets/icons/settings.svg" as settingsIcon
+
+// Left navigation. The places come first, To review at the top as the day's main job; the game's models follow, by group.
+export sidebar = frame {
+  left: 0px,
+  top: 0px,
+  width: 260px,
+  height: 800px,
+  layout: {
+    stack: {
+      direction: .column,
+      justify-content: .space-between,
+      align-items: .stretch
+    }
+  },
+  fill: colors.color.sidebar,
+  border: {color: colors.color.line, sides: .right},
+  children: [content, account],
+
+  titleBar = frame {
+    height: 52px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    padding: [0px, 12px, 0px, 18px],
+    children: [trafficLights, titleActions],
+
+    trafficLights = frame {
+      layout: {stack: {align-items: .center, item-gap: 8px}},
+      children: [closeLight, minLight, zoomLight],
+
+      closeLight = shape {
+        width: 12px,
+        height: 12px,
+        fill: rgb(93.3333%, 41.5686%, 37.2549%),
+        border: {color: rgb(0%, 0%, 0%, 7.8431%), width: 0.5px},
+        type: .ellipse
+      }
+
+      minLight = shape {
+        width: 12px,
+        height: 12px,
+        fill: rgb(96.0784%, 74.5098%, 30.9804%),
+        border: {color: rgb(0%, 0%, 0%, 7.8431%), width: 0.5px},
+        type: .ellipse
+      }
+
+      zoomLight = shape {
+        width: 12px,
+        height: 12px,
+        fill: rgb(38.4314%, 77.2549%, 32.9412%),
+        border: {color: rgb(0%, 0%, 0%, 7.8431%), width: 0.5px},
+        type: .ellipse
+      }
+    }
+
+    titleActions = frame {
+      layout: {stack: {align-items: .center, item-gap: 2px}},
+      children: [toggleButton, searchButton],
+
+      toggleButton = frame : buttons.iconButton {
+        glyph {
+          contents: sidebarIcon
+        }
+      }
+
+      searchButton = frame : buttons.iconButton {
+        glyph {
+          contents: searchIcon
+        }
+      }
+    }
+  }
+
+  places = frame {
+    height: .auto,
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 1px}},
+    padding: [8px, 10px, 0px],
+    children: [gameRow, toReview, openRequests, boards, research],
+
+    gameRow = frame {
+      height: 40px,
+      layout: {stack: {align-items: .center, item-gap: 10px}},
+      padding: [0px, 10px, 8px],
+      children: [gameMark, gameName, gameChevron],
+
+      gameMark = frame {
+        width: 22px,
+        height: 22px,
+        layout: {stack: {justify-content: .center, align-items: .center}},
+        fill: colors.color.ink,
+        corner-radius: 6px,
+        children: gameInitial,
+
+        gameInitial = text {
+          fill: colors.color.on-ink,
+          contents: "H",
+          font-size: 13,
+          font-family: typeface.font.serif
+        }
+      }
+
+      gameName = text {
+        fill: colors.color.ink,
+        contents: "Hollowmere",
+        font-size: 17,
+        font-family: typeface.font.serif
+      }
+
+      gameChevron = asset {
+        width: 14px,
+        height: 14px,
+        fill: colors.color.ink-faint,
+        contents: chevronDownIcon
+      }
+    }
+
+    toReview = frame : nav.navItem {
+      width: .auto,
+
+      count {
+        contents: "7"
+      }
+    }
+
+    openRequests = frame : nav.navItem {
+      width: .auto,
+
+      glyph {
+        contents: requestIcon
+      }
+
+      label {
+        contents: "Open requests"
+      }
+
+      count {
+        contents: "4"
+      }
+    }
+
+    boards = frame : nav.navItem {
+      width: .auto,
+
+      glyph {
+        contents: boardIcon
+      }
+
+      label {
+        contents: "Boards"
+      }
+    }
+
+    research = frame : nav.navItem {
+      width: .auto,
+
+      glyph {
+        contents: bookIcon
+      }
+
+      label {
+        contents: "Research"
+      }
+    }
+  }
+
+  modelsHeading = frame {
+    height: .auto,
+    layout: {stack: {}},
+    padding: [22px, 20px, 6px],
+    children: modelsLabel,
+
+    modelsLabel = text {
+      fill: colors.color.ink-faint,
+      contents: "Models",
+      font-size: 12,
+      font-family: typeface.font.sans
+    }
+  }
+
+  models = frame {
+    layout: {stack: {direction: .column, align-items: .stretch, item-gap: 1px}},
+    padding: [0px, 10px],
+    children: [
+      rocks,
+      granite,
+      mossy,
+      river,
+      water,
+      plants,
+      weather,
+      cards,
+      creatures
+    ],
+
+    rocks = frame : nav.navGroup {
+      width: .auto,
+
+      glyph {
+        contents: chevronDownIcon
+      }
+
+      label {
+        contents: "Rocks"
+      }
+
+      count {
+        contents: "3"
+      }
+    }
+
+    granite = frame : nav.navModel {
+      width: .auto,
+
+      label {
+        contents: "Granite boulder"
+      }
+    }
+
+    mossy = frame : nav.navModel {
+      width: .auto,
+
+      label {
+        contents: "Mossy outcrop"
+      }
+    }
+
+    river = frame : nav.navModel {
+      width: .auto,
+
+      label {
+        contents: "River stones"
+      }
+    }
+
+    water = frame : nav.navGroup {
+      width: .auto,
+
+      label {
+        contents: "Water"
+      }
+
+      count {
+        contents: "4"
+      }
+    }
+
+    plants = frame : nav.navGroup {
+      width: .auto,
+
+      label {
+        contents: "Plants"
+      }
+
+      count {
+        contents: "6"
+      }
+    }
+
+    weather = frame : nav.navGroup {
+      width: .auto,
+
+      label {
+        contents: "Weather"
+      }
+
+      count {
+        contents: "3"
+      }
+    }
+
+    cards = frame : nav.navGroup {
+      width: .auto,
+
+      label {
+        contents: "Cards"
+      }
+
+      count {
+        contents: "12"
+      }
+    }
+
+    creatures = frame : nav.navGroup {
+      width: .auto,
+
+      label {
+        contents: "Creatures"
+      }
+
+      count {
+        contents: "5"
+      }
+    }
+  }
+
+  account = frame {
+    height: 60px,
+    layout: {stack: {align-items: .center, item-gap: 10px}},
+    border: {color: colors.color.line, sides: .top},
+    padding: [0px, 12px, 0px, 20px],
+    children: [avatar, who, settingsButton],
+
+    avatar = frame {
+      width: 28px,
+      height: 28px,
+      layout: {stack: {justify-content: .center, align-items: .center}},
+      fill: colors.color.hover,
+      corner-radius: 14px,
+      children: initials,
+
+      initials = text {
+        fill: colors.color.ink-soft,
+        contents: "MR",
+        font-size: 11,
+        font-family: typeface.font.sans,
+        font-style: "Medium"
+      }
+    }
+
+    who = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, item-gap: 1px}},
+      children: [whoName, whoRole],
+
+      whoName = text {
+        fill: colors.color.ink,
+        contents: "Mara Ruiz",
+        font-size: 13,
+        font-family: typeface.font.sans
+      }
+
+      whoRole = text {
+        fill: colors.color.ink-muted,
+        contents: "Creative director",
+        font-size: 11.5,
+        font-family: typeface.font.sans
+      }
+    }
+
+    settingsButton = frame : buttons.iconButton {
+      glyph {
+        contents: settingsIcon
+      }
+    }
+  }
+
+  content = frame {
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    children: [titleBar, places, modelsHeading, models]
+  }
+}

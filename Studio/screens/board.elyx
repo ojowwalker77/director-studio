@@ -1,0 +1,400 @@
+import "tokens/colors.elyx" as colors
+import "controls/media.elyx" as media
+import "tokens/type.elyx" as typeface
+import "resources/assets/icons/chevron-right.svg" as chevronRightIcon
+import "controls/icon-button.elyx" as iconButtons
+import "controls/nav-item.elyx" as navItems
+import "blocks/sidebar.elyx" as sidebars
+import "resources/assets/icons/more.svg" as moreIcon
+import "blocks/board-items.elyx" as items
+import "resources/assets/icons/cursor.svg" as cursorIcon
+import "resources/assets/icons/hand.svg" as handIcon
+import "resources/assets/icons/pen.svg" as penIcon
+import "resources/assets/icons/note.svg" as noteIcon
+import "resources/assets/icons/text-tool.svg" as textIcon
+import "resources/assets/icons/image.svg" as imageIcon
+import "resources/assets/sketches/loop.svg" as loopSketch
+import "resources/assets/sketches/arrow.svg" as arrowSketch
+import "resources/assets/sketches/ridge.svg" as ridgeSketch
+
+// A board: a free canvas. Paste pictures, clips and sounds anywhere, drop notes, and draw over it all with the pen.
+export boardScreen = frame {
+  left: 0px,
+  top: 0px,
+  width: 1280px,
+  height: 800px,
+  layout: {stack: {align-items: .stretch}},
+  fill: colors.color.window,
+  border: {color: rgb(0%, 0%, 0%, 12.1569%), width: 0.5px},
+  shadow: {
+    drop-shadow: {
+      color: rgb(0%, 0%, 0%, 14.1176%),
+      offset: point(0px, 16px),
+      blur-radius: 48px
+    }
+  },
+  corner-radius: 10px,
+  overflow: .clip,
+  children: [nav, main],
+
+  nav = frame : sidebars.sidebar {
+    content {
+      places {
+        @with-variant(navItems.navItemSelected)
+        boards {}
+      }
+    }
+  }
+
+  main = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .stretch}},
+    children: [topBar, canvas],
+
+    topBar = frame {
+      height: 52px,
+      layout: {stack: {justify-content: .space-between, align-items: .center}},
+      border: {color: colors.color.line, sides: .bottom},
+      padding: [0px, 16px, 0px, 24px],
+      children: [crumbs, barRight],
+
+      crumbs = frame {
+        layout: {stack: {align-items: .center, item-gap: 6px}},
+        children: [crumbBoards, crumbChevron, crumbBoard],
+
+        crumbBoards = text {
+          fill: colors.color.ink-muted,
+          contents: "Boards",
+          font-size: 13,
+          font-family: typeface.font.sans
+        }
+
+        crumbChevron = asset {
+          width: 12px,
+          height: 12px,
+          fill: colors.color.ink-faint,
+          contents: chevronRightIcon
+        }
+
+        crumbBoard = text {
+          fill: colors.color.ink-soft,
+          contents: "Quarry at dusk",
+          font-size: 13,
+          font-family: typeface.font.sans
+        }
+      }
+
+      barRight = frame {
+        layout: {stack: {align-items: .center, item-gap: 12px}},
+        children: [people, moreButton],
+
+        people = text {
+          fill: colors.color.ink-faint,
+          contents: "Mara, Jonas and Ana",
+          font-size: 12.5,
+          font-family: typeface.font.sans
+        }
+
+        moreButton = frame : iconButtons.iconButton {
+          glyph {
+            contents: moreIcon
+          }
+        }
+      }
+    }
+
+    canvas = frame {
+      height: 100%,
+      fill: colors.color.sunken,
+      overflow: .clip,
+      children: [
+        refWide,
+        refClip,
+        ridge,
+        circleMark,
+        arrowMark,
+        noteLight,
+        noteFoam,
+        refPlant,
+        sound,
+        noteSound,
+        selectedNote,
+        toolbar
+      ],
+
+      refWide = frame : items.boardPicture {
+        left: 56px,
+        top: 48px,
+        width: 360px,
+
+        picture {
+          height: 220px
+        }
+
+        fileName {
+          contents: "quarry_ref_03.jpg"
+        }
+      }
+
+      refClip = frame : items.boardPicture {
+        left: 452px,
+        top: 92px,
+        width: 300px,
+
+        fileName {
+          contents: "dusk_walkthrough.mov"
+        }
+
+        @with-variant(media.clip)
+        picture {
+          art {
+            mid {
+              fill[0].color: rgb(36.0784%, 36.8627%, 38.0392%)
+            }
+
+            far {
+              fill[0].color: rgb(43.1373%, 43.9216%, 45.4902%)
+            }
+
+            sky {
+              fill[0].linear-gradient.stops[1].color: rgb(78.8235%, 79.6078%, 80.7843%),
+              fill[0].linear-gradient.stops[0].color: rgb(55.6863%, 56.8627%, 58.8235%)
+            }
+
+            subject {
+              left: 56%,
+              top: 52%,
+              width: 22%,
+              height: 26%
+            }
+          }
+
+          height: 184px
+        }
+      }
+
+      ridge = asset {
+        left: 60px,
+        top: 360px,
+        width: 320px,
+        height: 140px,
+        fill: colors.color.ink-soft,
+        contents: ridgeSketch
+      }
+
+      circleMark = asset {
+        left: 140px,
+        top: 108px,
+        width: 200px,
+        height: 132px,
+        opacity: 0.8,
+        fill: colors.color.ink,
+        contents: loopSketch
+      }
+
+      arrowMark = asset {
+        left: 296px,
+        top: 214px,
+        width: 150px,
+        height: 90px,
+        opacity: 0.8,
+        fill: colors.color.ink,
+        contents: arrowSketch
+      }
+
+      noteLight = frame : items.boardNote {
+        left: 790px,
+        top: 60px,
+        width: 196px
+      }
+
+      noteFoam = frame : items.boardNote {
+        left: 420px,
+        top: 352px,
+        width: 210px,
+
+        noteText {
+          contents: "This outline. The boulders should break the ridge line, never sit on top of it."
+        }
+      }
+
+      refPlant = frame : items.boardPicture {
+        left: 660px,
+        top: 330px,
+        width: 220px,
+
+        picture {
+          art {
+            sky {
+              fill[0].linear-gradient.stops[1].color: rgb(83.9216%, 84.3137%, 84.7059%),
+              fill[0].linear-gradient.stops[0].color: rgb(65.098%, 65.4902%, 65.8824%)
+            }
+
+            subject {
+              left: 14%,
+              top: 58%,
+              width: 30%,
+              height: 26%
+            }
+          }
+
+          height: 140px
+        }
+
+        fileName {
+          contents: "painting_reference.png"
+        }
+      }
+
+      sound = frame : media.soundFile {
+        left: 56px,
+        top: 560px,
+        width: 280px,
+
+        soundName {
+          contents: "wind_through_quarry.wav"
+        }
+
+        soundLength {
+          contents: "0:38"
+        }
+      }
+
+      noteSound = frame : items.boardNote {
+        left: 360px,
+        top: 556px,
+        width: 190px,
+
+        noteText {
+          contents: "This, but quieter. No birds.",
+          font-size: 14
+        }
+
+        noteBy {
+          contents: "Mara"
+        }
+      }
+
+      selectedNote = frame : items.boardNote {
+        left: 790px,
+        top: 196px,
+        width: 196px,
+        border[0].color: colors.color.ink-muted,
+        border[0].position: .outside,
+
+        noteBy {
+          contents: "Mara, just now"
+        }
+
+        noteText {
+          contents: "Ask Ana: can rain darken the stone a little?",
+          font-size: 14
+        }
+      }
+
+      toolbar = frame {
+        left: 379px,
+        bottom: 20px,
+        height: 44px,
+        layout: {stack: {align-items: .center, item-gap: 2px}},
+        fill: colors.color.surface,
+        border: colors.color.line,
+        shadow: {
+          drop-shadow: {
+            color: rgb(0%, 0%, 0%, 7.8431%),
+            offset: point(0px, 4px),
+            blur-radius: 14px
+          }
+        },
+        corner-radius: 12px,
+        padding: [0px, 6px],
+        children: [
+          toolSelect,
+          toolHand,
+          toolPen,
+          toolNote,
+          toolText,
+          toolImage,
+          toolDivider,
+          zoomLabel
+        ],
+
+        toolSelect = frame : iconButtons.iconButton {
+          width: 32px,
+          height: 32px,
+
+          glyph {
+            contents: cursorIcon
+          }
+        }
+
+        toolHand = frame : iconButtons.iconButton {
+          width: 32px,
+          height: 32px,
+
+          glyph {
+            contents: handIcon
+          }
+        }
+
+        toolPen = frame : iconButtons.iconButton {
+          width: 32px,
+          height: 32px,
+          fill[0].color: colors.color.selected,
+
+          glyph {
+            fill[0].color: colors.color.ink,
+            contents: penIcon
+          }
+        }
+
+        toolNote = frame : iconButtons.iconButton {
+          width: 32px,
+          height: 32px,
+
+          glyph {
+            contents: noteIcon
+          }
+        }
+
+        toolText = frame : iconButtons.iconButton {
+          width: 32px,
+          height: 32px,
+
+          glyph {
+            contents: textIcon
+          }
+        }
+
+        toolImage = frame : iconButtons.iconButton {
+          width: 32px,
+          height: 32px,
+
+          glyph {
+            contents: imageIcon
+          }
+        }
+
+        toolDivider = shape {
+          width: 1px,
+          height: 20px,
+          fill: colors.color.line,
+          type: .rect
+        }
+
+        zoomLabel = frame {
+          layout: {stack: {align-items: .center}},
+          padding: [0px, 8px],
+          children: zoomText,
+
+          zoomText = text {
+            fill: colors.color.ink-muted,
+            contents: "80%",
+            font-size: 12.5,
+            font-family: typeface.font.sans
+          }
+        }
+      }
+    }
+  }
+}

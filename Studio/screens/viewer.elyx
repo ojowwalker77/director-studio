@@ -1,0 +1,315 @@
+import "tokens/colors.elyx" as colors
+import "blocks/scenes.elyx" as scenes
+import "controls/media.elyx" as media
+import "tokens/type.elyx" as typeface
+import "resources/assets/icons/chevron-right.svg" as chevronRightIcon
+import "controls/icon-button.elyx" as iconButtons
+import "resources/assets/icons/close.svg" as closeIcon
+import "resources/assets/icons/zoom-in.svg" as zoomInIcon
+import "resources/assets/icons/zoom-out.svg" as zoomOutIcon
+import "resources/assets/icons/fit.svg" as fitIcon
+import "resources/assets/icons/chevron-left.svg" as chevronLeftIcon
+
+// A picture opened from a proposal, filling the window. Scroll or pinch to zoom, drag to pan; B flips to the before picture, arrows step through the set, Esc closes.
+export viewerScreen = frame {
+  left: 0px,
+  top: 0px,
+  width: 1280px,
+  height: 800px,
+  fill: colors.color.scrim,
+  border: {color: rgb(0%, 0%, 0%, 12.1569%), width: 0.5px},
+  shadow: {
+    drop-shadow: {
+      color: rgb(0%, 0%, 0%, 14.1176%),
+      offset: point(0px, 16px),
+      blur-radius: 48px
+    }
+  },
+  corner-radius: 10px,
+  overflow: .clip,
+  children: [picture, topBar, lights, prevButton, nextButton, filmstrip],
+
+  picture = frame : scenes.scene {
+    left: -260px,
+    top: -260px,
+    width: 1800px,
+    height: 1125px,
+
+    subject {
+      fill[0].linear-gradient.stops[1].color: rgb(29.8039%, 30.1961%, 30.5882%),
+      fill[0].linear-gradient.stops[0].color: rgb(54.902%, 55.2941%, 55.6863%)
+    }
+
+    glint {
+      opacity: 0.08
+    }
+  }
+
+  topBar = frame {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 64px,
+    layout: {stack: {justify-content: .space-between, align-items: .center}},
+    fill: {
+      linear-gradient: {
+        angle: 180deg,
+        stops: [
+          stop(0%, rgb(7.8431%, 7.8431%, 7.8431%, 80%)),
+          stop(100%, rgb(7.8431%, 7.8431%, 7.8431%, 0%))
+        ]
+      }
+    },
+    padding: [0px, 16px, 0px, 84px],
+    children: [caption, tools],
+
+    caption = frame {
+      layout: {stack: {direction: .column, item-gap: 2px}},
+      children: [captionTitle, captionSub],
+
+      captionTitle = text {
+        fill: colors.color.scrim-ink,
+        contents: "After",
+        font-size: 13.5,
+        font-family: typeface.font.sans,
+        font-style: "Medium"
+      }
+
+      captionSub = text {
+        fill: rgb(96.0784%, 96.0784%, 96.0784%, 60%),
+        contents: "Granite boulder, weathered surface. 2 of 4",
+        font-size: 12,
+        font-family: typeface.font.sans
+      }
+    }
+
+    tools = frame {
+      layout: {stack: {align-items: .center, item-gap: 12px}},
+      children: [compare, zoom, closeButton],
+
+      compare = frame {
+        height: 30px,
+        layout: {stack: {align-items: .center}},
+        fill: rgb(100%, 100%, 100%, 7.8431%),
+        corner-radius: 8px,
+        padding: 2px,
+        children: [beforeTab, afterTab],
+
+        beforeTab = frame {
+          height: 26px,
+          layout: {stack: {align-items: .center}},
+          corner-radius: 6px,
+          padding: [0px, 10px],
+          children: beforeTabLabel,
+
+          beforeTabLabel = text {
+            fill: rgb(96.0784%, 96.0784%, 96.0784%, 60%),
+            contents: "Before",
+            font-size: 12.5,
+            font-family: typeface.font.sans
+          }
+        }
+
+        afterTab = frame {
+          height: 26px,
+          layout: {stack: {align-items: .center}},
+          fill: rgb(100%, 100%, 100%, 14.902%),
+          corner-radius: 6px,
+          padding: [0px, 10px],
+          children: afterTabLabel,
+
+          afterTabLabel = text {
+            fill: colors.color.scrim-ink,
+            contents: "After",
+            font-size: 12.5,
+            font-family: typeface.font.sans,
+            font-style: "Medium"
+          }
+        }
+      }
+
+      zoom = frame {
+        height: 30px,
+        layout: {stack: {align-items: .center, item-gap: 2px}},
+        fill: rgb(100%, 100%, 100%, 7.8431%),
+        corner-radius: 8px,
+        padding: [0px, 2px],
+        children: [zoomOut, zoomLevel, zoomIn, fitButton],
+
+        zoomOut = frame : iconButtons.iconButton {
+          width: 26px,
+          height: 26px,
+
+          glyph {
+            fill[0].color: colors.color.scrim-ink,
+            width: 16px,
+            height: 16px,
+            contents: zoomOutIcon
+          }
+        }
+
+        zoomLevel = text {
+          fill: colors.color.scrim-ink,
+          contents: "200%",
+          font-size: 12.5,
+          font-family: typeface.font.sans
+        }
+
+        zoomIn = frame : iconButtons.iconButton {
+          width: 26px,
+          height: 26px,
+
+          glyph {
+            fill[0].color: colors.color.scrim-ink,
+            width: 16px,
+            height: 16px,
+            contents: zoomInIcon
+          }
+        }
+
+        fitButton = frame : iconButtons.iconButton {
+          width: 26px,
+          height: 26px,
+
+          glyph {
+            fill[0].color: colors.color.scrim-ink,
+            width: 16px,
+            height: 16px,
+            contents: fitIcon
+          }
+        }
+      }
+
+      closeButton = frame : iconButtons.iconButton {
+        width: 30px,
+        height: 30px,
+        corner-radius: 8px,
+        fill[0].color: rgb(100%, 100%, 100%, 7.8431%),
+
+        glyph {
+          fill[0].color: colors.color.scrim-ink,
+          contents: closeIcon
+        }
+      }
+    }
+  }
+
+  prevButton = frame : iconButtons.iconButton {
+    left: 20px,
+    top: 376px,
+    width: 40px,
+    height: 40px,
+    corner-radius: 20px,
+    fill[0].color: rgb(7.8431%, 7.8431%, 7.8431%, 60%),
+
+    glyph {
+      fill[0].color: colors.color.scrim-ink,
+      width: 20px,
+      height: 20px,
+      contents: chevronLeftIcon
+    }
+  }
+
+  nextButton = frame : iconButtons.iconButton {
+    top: 376px,
+    right: 20px,
+    width: 40px,
+    height: 40px,
+    corner-radius: 20px,
+    fill[0].color: rgb(7.8431%, 7.8431%, 7.8431%, 60%),
+
+    glyph {
+      fill[0].color: colors.color.scrim-ink,
+      width: 20px,
+      height: 20px,
+      contents: chevronRightIcon
+    }
+  }
+
+  filmstrip = frame {
+    left: 516px,
+    bottom: 20px,
+    layout: {stack: {align-items: .center, item-gap: 6px}},
+    fill: rgb(7.8431%, 7.8431%, 7.8431%, 70.1961%),
+    corner-radius: 12px,
+    padding: 6px,
+    children: [frameOne, frameTwo, frameThree, frameFour],
+
+    frameOne = frame : media.shot {
+      width: 56px,
+      height: 36px,
+      opacity: 0.6,
+      corner-radius: 5px
+    }
+
+    frameTwo = frame : media.shot {
+      width: 56px,
+      height: 36px,
+      corner-radius: 5px,
+      border[0].color: colors.color.scrim-ink,
+      border[0].width: 1.5px,
+
+      art {
+        subject {
+          fill[0].linear-gradient.stops[1].color: rgb(29.8039%, 30.1961%, 30.5882%),
+          fill[0].linear-gradient.stops[0].color: rgb(54.902%, 55.2941%, 55.6863%)
+        }
+      }
+    }
+
+    frameThree = frame : media.clip {
+      width: 56px,
+      height: 36px,
+      opacity: 0.6,
+      corner-radius: 5px,
+
+      badge {
+        display: .none
+      }
+    }
+
+    frameFour = frame : media.shot {
+      width: 56px,
+      height: 36px,
+      opacity: 0.6,
+      corner-radius: 5px,
+
+      art {
+        subject {
+          left: 10%,
+          top: 20%,
+          width: 80%,
+          height: 90%
+        }
+      }
+    }
+  }
+
+  lights = frame {
+    left: 18px,
+    top: 26px,
+    layout: {stack: {align-items: .center, item-gap: 8px}},
+    children: [closeLight, minLight, zoomLight],
+
+    closeLight = shape {
+      width: 12px,
+      height: 12px,
+      fill: rgb(93.3333%, 41.5686%, 37.2549%),
+      type: .ellipse
+    }
+
+    minLight = shape {
+      width: 12px,
+      height: 12px,
+      fill: rgb(96.0784%, 74.5098%, 30.9804%),
+      type: .ellipse
+    }
+
+    zoomLight = shape {
+      width: 12px,
+      height: 12px,
+      fill: rgb(38.4314%, 77.2549%, 32.9412%),
+      type: .ellipse
+    }
+  }
+}

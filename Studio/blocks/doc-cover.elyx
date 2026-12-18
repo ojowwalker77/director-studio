@@ -1,0 +1,92 @@
+import "tokens/colors.elyx" as colors
+import "tokens/type.elyx" as typeface
+import "blocks/scenes.elyx" as scenes
+
+// A document on a research shelf: what kind it is, its title, where it came from.
+@variants(docPicture)
+export docCover = frame {
+  left: 0px,
+  top: 0px,
+  width: 148px,
+  height: 196px,
+  layout: {
+    stack: {
+      direction: .column,
+      justify-content: .space-between,
+      align-items: .stretch
+    }
+  },
+  fill: colors.color.surface,
+  border: colors.color.line,
+  shadow: {
+    drop-shadow: {
+      color: rgb(0%, 0%, 0%, 5.098%),
+      offset: point(0px, 2px),
+      blur-radius: 4px
+    }
+  },
+  corner-radius: 6px,
+  padding: [14px, 14px, 12px],
+  children: [kind, docTitle, source],
+
+  kind = text {
+    fill: colors.color.ink-faint,
+    contents: "PDF",
+    font-size: 11,
+    font-family: typeface.font.sans
+  }
+
+  docTitle = text {
+    width: 100%,
+    fill: colors.color.ink,
+    contents: "How glaciers shape boulder fields",
+    font-size: 15,
+    font-family: typeface.font.serif,
+    line-height: 1.3
+  }
+
+  source = text {
+    width: 100%,
+    fill: colors.color.ink-muted,
+    contents: "Alpine Survey, 1987",
+    font-size: 11,
+    font-family: typeface.font.sans
+  }
+}
+
+// A picture document: the image is its cover.
+export docPicture = frame : docCover {
+  left: 180px,
+  top: 0px,
+  overflow: .clip,
+  padding-top: 124px,
+  padding-left: 14px,
+  padding-bottom: 12px,
+  padding-right: 14px,
+  layout.stack.align-items: .stretch,
+  layout.stack.direction: .column,
+  layout.stack.item-gap: 6px,
+  layout.stack.justify-content: .end,
+  overrides: [insert(cover, after = .nil)],
+
+  kind {
+    display: .none
+  }
+
+  docTitle {
+    contents: "Quarry walls in late light",
+    font-size: 13.5
+  }
+
+  source {
+    contents: "Photos, Ana"
+  }
+
+  cover = frame : scenes.scene {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 112px,
+    ignore-stack: .true
+  }
+}
