@@ -136,6 +136,8 @@ pub struct WeatherBias {
 /// Today's weather and the state it carries from day to day.
 #[derive(Resource, Clone, Debug, Default)]
 pub struct Weather {
+    /// Per cell: snow lying on the ground, as the water it holds, mm.
+    pub snow: Vec<u16>,
     /// Days since the world began.
     pub day: u32,
     /// 0 = January.

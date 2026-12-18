@@ -162,6 +162,14 @@ function worldEngine(root, errors) {
   for (const c of rust.readConsts(read(waterFile), 'kind')) {
     models.push({ id: `water:${c.key}`, kind: 'water', key: c.key, name: humanize(c.name.toLowerCase()), text: c.doc, props: {}, links: [], source: src(waterFile) });
   }
+  // Snow lying on the ground is frozen water the weather keeps per cell.
+  const weatherFile = path.join(root, 'crates/we-world/src/weather.rs');
+  const ws = fs.existsSync(weatherFile) ? read(weatherFile) : '';
+  const snow = /((?:\s*\/\/\/[^\n]*\n)+)\s*pub snow:/.exec(ws);
+  if (snow) {
+    const doc = snow[1].split('\n').map((l) => l.trim().replace(/^\/\/\/\s?/, '')).filter(Boolean).join(' ');
+    models.push({ id: 'water:snow', kind: 'water', key: 'snow', name: 'Snow', text: doc, props: {}, links: [], source: src(weatherFile) });
+  }
   });
 
   part('weather', () => {

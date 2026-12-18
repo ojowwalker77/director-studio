@@ -218,4 +218,7 @@ test('water: one model per kind of water, with its doc line and source', () => {
   const pond = c.models.find((m) => m.id === 'water:pond');
   assert.equal(pond.text, 'Standing water in a hollow.');
   assert.match(source.spans(pond, cfg)[0].text, /pub const POND/);
+  const snow = c.models.find((m) => m.id === 'water:snow');
+  assert.match(snow.text, /snow lying on the ground/);
+  assert.match(source.spans(snow, cfg)[0].text, /pub snow:/);
 });
