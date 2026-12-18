@@ -183,10 +183,16 @@ function render() {
 
 // ---------- sidebar ----------
 
+// Hiding the sidebar redraws the screen, so its top bar gains the button that brings it back.
+function sidebar(show) {
+  document.body.classList.toggle('nonav', !show);
+  render();
+}
+
 function nav() {
   const me = S.cat.me;
   $('#titlebar').replaceChildren(
-    ibtn('sidebar', 'Hide the sidebar', () => document.body.classList.add('nonav')),
+    ibtn('sidebar', 'Hide the sidebar (⌘\\)', () => sidebar(false)),
     ibtn('search', 'Find a model (⌘K)', () => find(!S.finding), S.finding ? 'on' : ''),
   );
 
@@ -294,7 +300,7 @@ function models() {
 
 function topbar(left, ...right) {
   return h('header', { class: 'topbar drag' },
-    document.body.classList.contains('nonav') && ibtn('sidebar', 'Show the sidebar', () => { document.body.classList.remove('nonav'); render(); }),
+    document.body.classList.contains('nonav') && ibtn('sidebar', 'Show the sidebar (⌘\\)', () => sidebar(true)),
     left || h('span'), h('div', { class: 'end' }, right));
 }
 
@@ -619,7 +625,7 @@ function boardScreen() {
   openBoard(S.board);
   return [
     h('header', { class: 'topbar ruled drag' },
-      document.body.classList.contains('nonav') && ibtn('sidebar', 'Show the sidebar', () => { document.body.classList.remove('nonav'); render(); }),
+      document.body.classList.contains('nonav') && ibtn('sidebar', 'Show the sidebar (⌘\\)', () => sidebar(true)),
       h('div', { class: 'crumbs' }, h('span', {}, 'Boards'), icon('chevron-right'), name),
       h('div', { class: 'end' }, ibtn('more', 'More', (e) => popMenu(e.currentTarget, [h('button', { onclick: () => showBoard(null) }, 'New board')])))),
     canvas,
@@ -631,7 +637,7 @@ function boardScreen() {
 document.addEventListener('keydown', (e) => {
   if (!S.cat || document.querySelector('.viewer')) return;
   if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); find(true); return; }
-  if ((e.metaKey || e.ctrlKey) && e.key === '\\') { e.preventDefault(); document.body.classList.toggle('nonav'); render(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key === '\\') { e.preventDefault(); sidebar(document.body.classList.contains('nonav')); return; }
   if (S.place !== 'model' || /INPUT|TEXTAREA/.test(e.target.tagName) || e.target.isContentEditable) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     const ids = [...document.querySelectorAll('#models .nav.model')].map((b) => b.dataset.id);
