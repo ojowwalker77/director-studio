@@ -86,7 +86,19 @@ ipcMain.handle('file:open', (_e, file) => shell.openPath(file));
 ipcMain.handle('file:reveal', (_e, file) => shell.showItemInFolder(file));
 ipcMain.handle('source:open', (_e, repo, file) => shell.openPath(path.join(repo === 'card-game' ? cfg.cardGameDir : cfg.worldEngineDir, file)));
 
+// Video players on boards: YouTube refuses to play inside a page that sends no
+// referrer (this app's pages are local files), so give its requests one.
+function allowEmbeds() {
+  const { session } = require('electron');
+  const urls = ['https://www.youtube-nocookie.com/*', 'https://www.youtube.com/*', 'https://player.vimeo.com/*'];
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls }, (d, done) => {
+    if (!d.requestHeaders.Referer) d.requestHeaders.Referer = 'https://director-studio.app/';
+    done({ requestHeaders: d.requestHeaders });
+  });
+}
+
 app.whenReady().then(() => {
+  allowEmbeds();
   createWindow();
   watch();
   app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
