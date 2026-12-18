@@ -17,6 +17,7 @@ const KINDS = [
   { key: 'plant', label: 'Plants', group: 'World' },
   { key: 'water', label: 'Water', group: 'World' },
   { key: 'weather', label: 'Weather events', group: 'World' },
+  { key: 'sound', label: 'Sounds', group: 'World' },
 ];
 
 const ASSETS = {
@@ -179,6 +180,19 @@ function worldEngine(root, errors) {
     const props = {};
     if (v.fields.length) props.carries = v.fields.join(', ');
     models.push({ id: `weather:${v.key}`, kind: 'weather', key: v.key, name: humanize(v.variant), text: v.doc, props, links: [], source: src(weatherFile) });
+  }
+  });
+
+  // Sound rules: one model per rule in we-sound's RULES table. A rule is judged as a whole,
+  // by its renders across the grounds the world grows; raw sound grains attach to it.
+  part('sounds', () => {
+  const soundFile = path.join(root, 'crates/we-sound/src/rules.rs');
+  if (!fs.existsSync(soundFile)) return;
+  const src0 = read(soundFile);
+  const re = /Rule\s*\{\s*key:\s*"([^"]+)",\s*means:\s*"((?:[^"\\]|\\[\s\S])*)"/g;
+  for (const [, key, means] of src0.matchAll(re)) {
+    const text = means.replace(/\\\s*\n\s*/g, '').replace(/\s+/g, ' ').trim();
+    models.push({ id: `sound:${key}`, kind: 'sound', key, name: humanize(key), text, props: {}, links: [], source: src(soundFile) });
   }
   });
   return models;
