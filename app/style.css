@@ -189,7 +189,7 @@ button { cursor: default; }
 .nav.group .ic { width: 14px; height: 14px; color: var(--ink-faint); }
 .nav.model { height: 30px; padding: 0 10px 0 34px; font-size: 13px; }
 .nav.add { color: var(--ink-muted); }
-.nav.add .ic { width: 14px; height: 14px; margin-left: -22px; margin-right: 8px; color: var(--ink-faint); }
+.nav.add .ic { width: 14px; height: 14px; margin-left: -24px; color: var(--ink-faint); }
 
 .find { padding: 6px 10px 2px; }
 .find input {
