@@ -1,0 +1,99 @@
+// The world keys the starter set names: numbers, events, actions and rules.
+//
+// This is the contract with world-engine. The world exposes these names; a
+// card only bends them. Change a name here and in world-engine together.
+//
+// Number names read as `owner.thing` or `skill.activity.thing`:
+//   skill.*  how well the band does one activity (hunt, gather, tend)
+//   person.* how each person in the band behaves
+//   band.*   the band as a group
+//   place.*  the land the band lives on
+//   world.*  weather and nature everywhere
+//
+// Chances are per day unless the line says otherwise. Bounds are hard: the
+// world clamps to them after every card.
+(
+    numbers: [
+        // ---- skills ----
+        (key: "skill.hunt.stealth", base: 0.2, min: 0.0, max: 0.95,
+            means: "Chance prey does not notice a hunter closing in, per approach."),
+        (key: "skill.hunt.sight", base: 10.0, min: 1.0, max: 100.0,
+            means: "Distance at which a hunter spots prey, in metres."),
+        (key: "skill.hunt.aim", base: 0.3, min: 0.0, max: 0.95,
+            means: "Chance a thrown spear or stone hits, per throw."),
+        (key: "skill.hunt.range", base: 300.0, min: 50.0, max: 3000.0,
+            means: "How far from camp hunters will follow prey, in metres."),
+        (key: "skill.gather.speed", base: 1.0, min: 0.1, max: 5.0,
+            means: "Sticks, plants and stones picked up per hour, as a multiplier."),
+        (key: "skill.gather.wander", base: 200.0, min: 20.0, max: 2000.0,
+            means: "How far from camp gatherers roam, in metres."),
+        (key: "skill.tend.care", base: 0.3, min: 0.0, max: 0.95,
+            means: "Chance a day of tending helps a hurt or sick person mend."),
+
+        // ---- people ----
+        (key: "person.fear", base: 0.5, min: 0.0, max: 1.0,
+            means: "How readily a person backs away from danger, 0 never to 1 always."),
+        (key: "person.curiosity", base: 0.2, min: 0.0, max: 1.0,
+            means: "Chance a person goes to look at something new they notice."),
+        (key: "person.tire_rate", base: 1.0, min: 0.1, max: 5.0,
+            means: "How fast a person tires while awake, as a multiplier."),
+        (key: "person.wake_chance", base: 0.2, min: 0.0, max: 1.0,
+            means: "Chance a sleeper wakes at a noise in the night."),
+
+        // ---- the band ----
+        (key: "band.share", base: 0.5, min: 0.0, max: 1.0,
+            means: "Share of food brought home that is given to others."),
+        (key: "band.contagion", base: 0.1, min: 0.0, max: 1.0,
+            means: "Chance a sickness passes to someone who sits close, per day."),
+        (key: "band.quarrel_chance", base: 0.05, min: 0.0, max: 1.0,
+            means: "Chance two people fall out, per day spent together."),
+
+        // ---- the land ----
+        (key: "place.herd_size", base: 12.0, min: 0.0, max: 500.0,
+            means: "Animals in a typical herd on this land."),
+        (key: "place.predator_count", base: 2.0, min: 0.0, max: 50.0,
+            means: "Big hunters (cats, wolves) living on this land."),
+        (key: "place.berry_yield", base: 1.0, min: 0.0, max: 10.0,
+            means: "Fruit and berries per bush per season, as a multiplier."),
+        (key: "place.deadwood", base: 1.0, min: 0.0, max: 10.0,
+            means: "Fallen sticks and branches on the ground, as a multiplier."),
+
+        // ---- weather and nature ----
+        (key: "world.storm_chance", base: 0.2, min: 0.0, max: 0.9,
+            means: "Chance a day brings a thunderstorm."),
+        (key: "world.rain", base: 1.0, min: 0.0, max: 10.0,
+            means: "Rain that falls in a storm, as a multiplier."),
+        (key: "world.wind", base: 1.0, min: 0.0, max: 5.0,
+            means: "Wind strength, as a multiplier. Brings down branches, spreads fire."),
+        (key: "world.fire_spread", base: 0.2, min: 0.0, max: 0.95,
+            means: "Chance a fire spreads to the next patch of ground, per hour."),
+        (key: "world.temperature", base: 18.0, min: -30.0, max: 50.0,
+            means: "Mean air temperature, in degrees Celsius."),
+        (key: "world.sickness_chance", base: 0.01, min: 0.0, max: 0.5,
+            means: "Chance a person falls sick, per day."),
+    ],
+    events: [
+        (key: "lightning_strike", means: "Lightning hits the ground or a tree."),
+        (key: "holds_fire", means: "A person is holding something burning."),
+        (key: "first_hearth_fire", means: "A fire is kept burning at camp for the first time."),
+        (key: "kill_made", means: "A hunter kills prey."),
+        (key: "first_feast", means: "The whole band eats from one kill for the first time."),
+        (key: "predator_near", means: "A predator comes within sight of camp."),
+        (key: "skill_success", means: "Someone does a task well where others can see."),
+        (key: "person_dies", means: "A person dies."),
+    ],
+    actions: [
+        (key: "draw_nearest_person", means: "The nearest awake person walks over to look."),
+        (key: "carry_to_camp", means: "The person carries what they hold back to camp."),
+        (key: "call_band_to_kill", means: "The hunter calls the band to come and eat at the kill."),
+        (key: "wake_the_band", means: "The first to notice wakes everyone at camp."),
+        (key: "others_watch_and_copy", means: "People nearby watch and try the same thing next time."),
+        (key: "band_gathers_at_body", means: "The band gathers at the body and stays a while."),
+    ],
+    rules: [
+        (key: "dead_appear_in_dreams", means: "People dream of the dead they knew."),
+        (key: "fire_never_forgotten", means: "Once the band keeps fire, the skill is never lost."),
+        (key: "fireside_teaching", means: "A skill shown at the fire spreads to all who sit there."),
+        (key: "kills_are_shared", means: "Meat is always shared with the whole band."),
+    ],
+)
