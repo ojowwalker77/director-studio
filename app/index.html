@@ -7,23 +7,17 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div class="drag"></div>
-  <nav id="rail">
-    <div class="brand">Studio</div>
-    <div id="boards"></div>
-    <div id="research"></div>
-    <div id="kinds"></div>
-    <div id="cover"></div>
-    <div id="todo"></div>
-    <div id="sync"></div>
+  <nav id="nav">
+    <div class="nav-scroll">
+      <div class="titlebar drag" id="titlebar"></div>
+      <div class="places" id="places"></div>
+      <div id="find"></div>
+      <div id="models"></div>
+    </div>
+    <div class="account" id="account"></div>
   </nav>
-  <section id="list">
-    <input id="q" type="search" placeholder="Find" spellcheck="false">
-    <div id="filters"></div>
-    <ol id="models"></ol>
-  </section>
-  <main id="detail"></main>
-  <div id="gate"></div>
+  <main id="main"></main>
+  <div id="gate" class="drag"></div>
   <script src="md.js"></script>
   <script src="viewer.js"></script>
   <script src="code.js"></script>
