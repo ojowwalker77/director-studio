@@ -5,7 +5,8 @@ const { app, BrowserWindow, ipcMain, shell, dialog, nativeTheme } = require('ele
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { build, assetKind } = require('../src/catalog');
+const { build, decorate, assetKind } = require('../src/catalog');
+const { connect } = require('../src/cloud');
 const store = require('../src/store');
 const proposals = require('../src/proposals');
 const boards = require('../src/boards');
@@ -15,8 +16,30 @@ const { config } = require('../src/config');
 const cfg = config();
 let win;
 
-function catalog() {
-  const c = build(cfg);
+const cloud = connect({ ...cfg, sessionFile: path.join(app.getPath('userData'), 'session.json') });
+const prefsFile = path.join(app.getPath('userData'), 'prefs.json');
+const prefs = () => { try { return JSON.parse(fs.readFileSync(prefsFile, 'utf8')); } catch { return {}; } };
+const setPrefs = (p) => fs.writeFileSync(prefsFile, JSON.stringify({ ...prefs(), ...p }));
+
+// The signed-in person, their projects and the one open now.
+async function who() {
+  const me = await cloud.me();
+  if (!me) return null;
+  const want = prefs().project;
+  me.project = me.projects.find((p) => p.id === want) || me.projects[0] || null;
+  if (me.project) cloud.watch(me.project.id, () => win && win.webContents.send('catalog:changed'));
+  return me;
+}
+
+// Models come from Supabase; files, requests and proposals still come from the
+// local library until they move up too.
+async function catalog() {
+  const me = await who();
+  if (!me) return { signedOut: true };
+  if (!me.project) return { me, noProject: true };
+  const { kinds, models } = await cloud.models(me.project.id);
+  const c = decorate({ kinds, models, libraryDir: cfg.libraryDir });
+  c.me = me;
   const url = (rel) => ({ file: path.join(cfg.libraryDir, rel), name: path.basename(rel), url: pathToFileURL(path.join(cfg.libraryDir, rel)).href });
   for (const m of c.models) {
     for (const a of m.assets) a.url = pathToFileURL(a.file).href;
@@ -63,6 +86,9 @@ function createWindow() {
 }
 
 ipcMain.handle('catalog:get', () => catalog());
+ipcMain.handle('auth:signIn', (_e, email, password) => cloud.signIn(String(email), String(password)));
+ipcMain.handle('auth:signOut', () => cloud.signOut());
+ipcMain.handle('project:pick', (_e, id) => setPrefs({ project: String(id) }));
 ipcMain.handle('asset:attach', (_e, id, file, note) => store.attach(cfg.libraryDir, id, file, { note, by: 'director' }));
 ipcMain.handle('asset:pick', async (_e, id) => {
   const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'] });
@@ -91,7 +117,20 @@ const sourceModel = (id) => {
   if (!m) throw new Error(`No model ${id}.`);
   return m;
 };
-ipcMain.handle('source:spans', (_e, id) => source.spans(sourceModel(id), cfg));
+// Lines from the game repo on this computer when it is here, else the
+// published snapshot (read-only).
+ipcMain.handle('source:spans', async (_e, id) => {
+  try {
+    return source.spans(sourceModel(id), cfg);
+  } catch (err) {
+    const me = await cloud.me();
+    const project = me && (me.projects.find((p) => p.id === prefs().project) || me.projects[0]);
+    if (!project) throw err;
+    const { data } = await cloud.db.from('models').select('code').eq('project', project.id).eq('id', id).maybeSingle();
+    if (!data) throw err;
+    return data.code.map((s) => ({ ...s, snapshot: true }));
+  }
+});
 ipcMain.handle('source:save', (_e, id, start, end, text, newText) => {
   const m = sourceModel(id);
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) throw new Error('Bad line range.');

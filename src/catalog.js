@@ -208,6 +208,13 @@ function build({ cardGameDir, worldEngineDir, libraryDir }) {
     if (m.kind === 'weather' && ids.has(`event:${m.key}`)) m.links.push({ rel: 'is the card event', to: `event:${m.key}` });
   }
 
+  return decorate({ kinds: KINDS, models, errors, libraryDir });
+}
+
+// Adds what the director attached (files, requests, proposals in the local
+// library), backlinks and the has_* props to a list of models, wherever the
+// models came from: the game repos on disk or Supabase.
+function decorate({ kinds, models, errors = [], libraryDir }) {
   const reqFile = path.join(libraryDir, 'requests.json');
   const requests = fs.existsSync(reqFile) ? JSON.parse(read(reqFile)) : [];
   const propFile = path.join(libraryDir, 'proposals.json');
@@ -235,7 +242,7 @@ function build({ cardGameDir, worldEngineDir, libraryDir }) {
     if (m.kind === 'event') m.props.raised_by_world = m.backlinks.some((b) => b.from.startsWith('weather:'));
   }
 
-  return { kinds: KINDS, assetKinds: Object.keys(ASSETS), models, requests, proposals, errors, builtAt: new Date().toISOString() };
+  return { kinds, assetKinds: Object.keys(ASSETS), models, requests, proposals, errors, builtAt: new Date().toISOString() };
 }
 
-module.exports = { build, assetKind, slug, humanize, KINDS, ASSETS };
+module.exports = { build, decorate, assetKind, slug, humanize, KINDS, ASSETS };
