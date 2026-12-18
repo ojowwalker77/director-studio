@@ -1,13 +1,17 @@
-// Agents' side of Supabase, for the CLI: proposals with their media.
+// Agents' side of Supabase, for the CLI: requests, and proposals with their media.
 //
-// Uses the project's secret key from SUPABASE_SECRET_KEY (or .env.local next to
-// this repo's package.json). That key skips the database's rules, so it stays
-// on the director's computer and in agent environments, never in the app.
+// On a computer where someone has signed in to Studio, the CLI acts through
+// that saved sign-in, as that member, within the database's rules. Elsewhere it
+// uses the project's secret key from SUPABASE_SECRET_KEY (or .env.local next to
+// this repo's package.json), which skips the rules, so that key stays on the
+// director's computer and in agent environments, never in the app.
 
 const fs = require('fs');
 const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
+const os = require('os');
 const { config, root } = require('./config');
+const { connect } = require('./cloud');
 
 const BUCKET = 'studio';
 
@@ -18,7 +22,28 @@ function secret() {
     const m = fs.readFileSync(f, 'utf8').match(/^\s*SUPABASE_SECRET_KEY\s*=\s*"?([^"\s]+)"?\s*$/m);
     if (m) return m[1];
   }
-  throw new Error('No SUPABASE_SECRET_KEY. Put it in the environment or in .env.local beside package.json.');
+  return null;
+}
+
+// Studio's saved sign-in on this computer (macOS, Linux, Windows).
+function sessionFile() {
+  if (process.env.STUDIO_SESSION) return process.env.STUDIO_SESSION;
+  const base = process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support')
+    : process.platform === 'win32' ? process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')
+      : process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
+  return path.join(base, 'director-studio', 'session.json');
+}
+
+async function client() {
+  const f = sessionFile();
+  if (fs.existsSync(f)) {
+    const c = connect({ ...config(), sessionFile: f });
+    const { data } = await c.db.auth.getSession();
+    if (data.session) return { db: c.db, as: data.session.user.email };
+  }
+  const key = secret();
+  if (key) return { db: createClient(config().supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } }), as: 'secret key' };
+  throw new Error('No way into Supabase here: sign in to Studio on this computer, or set SUPABASE_SECRET_KEY (environment or .env.local).');
 }
 
 const MIME = {
@@ -27,9 +52,9 @@ const MIME = {
   '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4',
 };
 
-function agent(project) {
+async function agent(project) {
   if (!project) throw new Error('Name the project: --project <short-name> (e.g. godbox).');
-  const db = createClient(config().supabaseUrl, secret(), { auth: { persistSession: false, autoRefreshToken: false } });
+  const { db } = await client();
   const must = ({ data, error }) => {
     if (error) throw new Error(error.message);
     return data;
@@ -81,11 +106,36 @@ function agent(project) {
     const paths = await uploadRound(n, round, media);
     const last = p.rounds[p.rounds.length - 1];
     must(await db.from('proposal_rounds').insert({ project, proposal: n, round, media: paths, note, change: change || (last && last.change) || '' }));
-    must(await db.from('proposals').update({ status: 'pending' }).eq('project', project).eq('number', n));
+    must(await db.rpc('reopen', { p: project, proposal_number: n }));
     return (await status(n))[0];
   }
 
-  return { db, status, propose, revise };
+  // Requests: what the director asked for, and closing them.
+  const reqOut = (r, files) => ({
+    id: `r${r.number}`, model: r.model, slot: r.slot, note: r.note, status: r.status, by: r.by_name,
+    file: r.file ? files.get(r.file) || null : null, how: r.how, resolved_by: r.resolved_by,
+  });
+  async function todo() {
+    const [rs, fs_] = await Promise.all([
+      db.from('requests').select('*').eq('project', project).eq('status', 'open').order('number'),
+      db.from('files').select('id, path').eq('project', project),
+    ]);
+    const files = new Map(must(fs_).map((f) => [f.id, f.path]));
+    return must(rs).map((r) => reqOut(r, files));
+  }
+  async function resolve(ids, { status = 'done', how = '', by = 'agent' }) {
+    const nums = ids.map((i) => Number(String(i).replace(/\D/g, ''))).filter(Boolean);
+    if (!nums.length) throw new Error('Name the requests, e.g. r12 r13');
+    const rows = must(await db.from('requests').update({ status, how, resolved_by: by, resolved_at: new Date().toISOString() })
+      .eq('project', project).in('number', nums).select());
+    if (rows.length !== nums.length) throw new Error(`Only ${rows.length} of ${nums.length} requests found`);
+    return rows.map((r) => reqOut(r, new Map()));
+  }
+  async function note(model, text, by = 'agent') {
+    return reqOut(must(await db.from('requests').insert({ project, model, slot: 'note', note: text, by_name: by }).select().single()), new Map());
+  }
+
+  return { db, status, propose, revise, todo, resolve, note };
 }
 
 module.exports = { agent };

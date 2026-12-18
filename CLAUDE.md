@@ -2,27 +2,28 @@
 
 The director attaches files and writes notes on game models in Studio. Each one
 is a request for you. They live in Supabase (project `studio-app`, schema in
-`supabase/migrations`); use the Supabase MCP's `execute_sql`. Each game is a row
-in `projects`; Godbox's id is `godbox`. Every query and write names its project.
+`supabase/migrations`). Each game is a project there; Godbox's is `godbox`.
 
-1. Open requests:
-   `select r.number, r.model, r.slot, r.note, f.path from requests r left join files f on f.id = r.file where r.project = 'godbox' and r.status = 'open' order by r.number;`
-   `model` is like `plant:oak`; `slot` is image, sound, model, doc or note;
-   `path` is the attached file in the private `studio` bucket.
-2. The model: `select * from models where project = 'godbox' and id = 'plant:oak';`
-   (`source` says which repo file defines it), or `node bin/studio.js show <model>`.
+The CLI reaches Supabase on its own: on a computer where someone signed in to
+Studio it acts through that saved sign-in; elsewhere it uses
+`SUPABASE_SECRET_KEY` (environment or `.env.local`). Pass `--project godbox`
+(or set `STUDIO_PROJECT=godbox`). With the Supabase MCP you can do the same in
+SQL (`requests`, `files`, `models` tables; every query names its project).
+
+1. `node bin/studio.js todo --project godbox --json` lists open requests: `model`
+   (e.g. `plant:oak`), `slot` (image, sound, model, doc or note), `file` (path in
+   the private `studio` bucket), `note` (the director's words).
+2. `node bin/studio.js show <model> --json` gives the model's props, links and
+   source file (read from the game repos on disk).
 3. Do the work in the game repo the model comes from (card-game or
    world-engine), through that repo's own PR.
-4. Close it: `update requests set status = 'done', how = '<what you changed, with the PR link>', resolved_by = 'agent', resolved_at = now() where project = 'godbox' and number = <n>;`
-   If it can't or shouldn't be done, set status `dropped` with the reason in `how`.
-
-The MCP can't move files. To fetch or upload one, use the Storage HTTP API
-with `SUPABASE_SECRET_KEY` from the environment (never put that key in the app
-or the repo).
+4. `node bin/studio.js done <request> [<request>..] --project godbox --how "<what you changed, with the PR link>"`.
+   If it can't or shouldn't be done, `drop` it with the reason.
 
 After a PR that changes a game model merges, publish the models again:
 `node bin/publish-models.js --project godbox --title Godbox`, then run the SQL it
-prints with `execute_sql`. Boards still live in `library/` for now.
+prints (MCP `execute_sql`, or `npx supabase db query --linked -f <file>` in a
+linked checkout). Boards still live in `library/` for now.
 
 ## Proposing a look
 
@@ -33,8 +34,6 @@ judges it by eye before it counts:
 1. Make the change on a branch or PR in the game repo. Run it and capture what it
    looks like in the game: screenshots, a short clip, or a sound recording.
 2. `node bin/studio.js propose <model> shot1.png shot2.png --project godbox --slot look --change <PR link> --note "<what changed, in plain words>"`.
-   Proposals live in Supabase; the CLI needs `SUPABASE_SECRET_KEY` in the
-   environment or in `.env.local` beside package.json (Jonatas keeps it there on his Mac).
    Slots: look (default), sound, camera, shader, or another word for what needs the director's eye.
 3. It waits as pending. Check `node bin/studio.js status <proposal> --project godbox --json`.
    - `changes`: read the director's note, update the change, send a new round with

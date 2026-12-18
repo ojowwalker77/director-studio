@@ -89,12 +89,12 @@ test('store: attach opens a request, has_sound turns on, done closes it', () => 
   assert.throws(() => store.attach(cfg.libraryDir, 'plant:oak', path.join(FX, 'rock.rs')), /Not an image/);
 });
 
-test('cli: show as JSON; requests point to Supabase', () => {
+test('cli: show as JSON; requests need a project', () => {
   const { cfg } = repos();
   const env = { ...process.env, STUDIO_CARD_GAME: cfg.cardGameDir, STUDIO_WORLD_ENGINE: cfg.worldEngineDir, STUDIO_LIBRARY: cfg.libraryDir };
   const run = (...a) => execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), ...a, '--json'], { env, stdio: 'pipe' }).toString();
   assert.equal(JSON.parse(run('show', 'card:quiet_feet')).props.rarity, 'Common');
-  assert.throws(() => run('todo'), /Supabase/);
+  assert.throws(() => run('todo'), /--project/);
 });
 
 test('catalog: a missing world file hides only its own kind', () => {
