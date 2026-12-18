@@ -5,7 +5,7 @@
 //   P / V          pen / select;  drag empty space to pan, pinch or ⌘-scroll to zoom
 //   ⌫              remove what is selected;  ⌘Z undo
 
-const B = { id: null, board: null, base: '', tool: 'select', sel: null, past: [], el: null, layer: null, svg: null, saveTimer: null };
+const B = { id: null, board: null, base: '', urls: {}, tool: 'select', sel: null, past: [], el: null, layer: null, svg: null, saveTimer: null };
 
 // Items are rows in the shared project, keyed by UUID.
 const uid = () => {
@@ -74,7 +74,9 @@ async function openBoard(id) {
   if (B.asking !== ask) return;
   B.id = id;
   B.base = b.base;
+  B.urls = b.urls || {};
   delete b.base;
+  delete b.urls;
   B.board = b;
   B.board.view = B.board.view || { x: 0, y: 0, zoom: 1 };
   // Links pasted before players existed turn into players now.
@@ -181,7 +183,7 @@ function pathOf(pts) {
 
 function build(it) {
   const el = h('div', { class: `it ${it.type}`, 'data-id': it.id });
-  const src = it.src ? B.base + encodeURIComponent(it.src) : '';
+  const src = it.src ? mediaUrl(it.src) : '';
   if (it.type === 'image') el.append(h('img', { src, alt: '', draggable: 'false' }), h('div', { class: 'fname' }, it.src));
   if (it.type === 'video') el.append(h('video', { src, controls: true, loop: true, preload: 'metadata' }), h('div', { class: 'fname' }, it.src));
   if (it.type === 'audio') el.append(soundRow({ url: src, name: it.src }));
@@ -265,11 +267,15 @@ function addNote(x, y, text = '', bare = false) {
   if (t && !text) t.focus();
 }
 
+// Where a board's stored file loads from: a signed address, or the board's folder.
+const mediaUrl = (src) => B.urls[src] || B.base + encodeURIComponent(src);
+
 async function addFiles(files, at) {
   let i = 0;
   for (const f of files) {
     try {
       const r = await window.studio.boardFile(B.id, f);
+      if (r.url) B.urls[r.src] = r.url;
       place(r.type, r.src, { x: at.x + i * 28, y: at.y + i * 28 });
       i++;
     } catch (e) {
@@ -378,7 +384,7 @@ function wire() {
   el.addEventListener('dblclick', (e) => {
     const pic = e.target.closest('.it.image');
     if (pic) {
-      const pics = B.board.items.filter((i) => i.type === 'image').map((i) => ({ url: B.base + encodeURIComponent(i.src), name: i.src, id: i.id }));
+      const pics = B.board.items.filter((i) => i.type === 'image').map((i) => ({ url: mediaUrl(i.src), name: i.src, id: i.id }));
       return viewPictures(pics, Math.max(0, pics.findIndex((p) => p.id === pic.dataset.id)));
     }
     if (e.target.closest('.it, .btools')) return;
@@ -407,6 +413,7 @@ function wire() {
       else if (f.type.startsWith('image/')) {
         const ext = f.type.split('/')[1].replace('jpeg', 'jpg').replace('svg+xml', 'svg');
         const r = await window.studio.boardBytes(B.id, `pasted.${ext}`, new Uint8Array(await f.arrayBuffer()));
+        if (r.url) B.urls[r.src] = r.url;
         place(r.type, r.src, { x: c.x - 160, y: c.y - 100 });
       }
     }

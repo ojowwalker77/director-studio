@@ -1,5 +1,6 @@
 // The source lines behind one model: folded away by default, and when opened,
-// small editors with syntax colours that save straight to the game repo file.
+// the lines published with the models, with syntax colours, read-only. The
+// file's path opens it on GitHub, where it is changed through a PR.
 
 const KW = new Set(['pub', 'fn', 'self', 'Self', 'match', 'enum', 'struct', 'impl', 'let', 'mut', 'const', 'static',
   'true', 'false', 'Some', 'None', 'return', 'if', 'else', 'use', 'crate', 'as', 'for', 'in', 'where', 'mod', 'type']);
@@ -40,7 +41,7 @@ let open = false;
 
 function codeSection(m) {
   const body = h('div', { class: 'code-body' });
-  const file = h('span', { class: 'path', title: 'Open the file in your editor', onclick: (e) => { e.stopPropagation(); window.studio.source(m.source.repo, m.source.file); } },
+  const file = h('span', { class: 'path', title: 'Open the file on GitHub', onclick: (e) => { e.stopPropagation(); window.studio.source(m.source.repo, m.source.file); } },
     `${m.source.repo}/${m.source.file}`);
   const toggle = h('button', { class: 'code-row' + (open ? ' on' : ''), 'aria-expanded': String(open) },
     icon('chevron-right', 'chev'), icon('code', 'glyph'), h('span', { class: 't' }, 'Code'), file);

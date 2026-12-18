@@ -21,17 +21,7 @@ const KINDS = [
   { key: 'view', label: 'Views', group: 'World' },
 ];
 
-const ASSETS = {
-  image: ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.svg'],
-  sound: ['.mp3', '.wav', '.ogg', '.m4a', '.aif', '.aiff', '.flac'],
-  model: ['.glb', '.gltf', '.blend', '.vox', '.obj', '.fbx'],
-  doc: ['.md', '.txt', '.pdf', '.html'],
-};
-
-function assetKind(file) {
-  const ext = path.extname(file).toLowerCase();
-  return Object.keys(ASSETS).find((k) => ASSETS[k].includes(ext)) || null;
-}
+const { ASSETS, assetKind, decorate: decorateRows } = require('./decorate');
 
 const humanize = (s) => {
   const t = s.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/[_.]/g, ' ').toLowerCase();
@@ -254,39 +244,29 @@ function build({ cardGameDir, worldEngineDir, libraryDir }) {
 }
 
 // Adds what the director attached (files, requests, proposals in the local
-// library), backlinks and the has_* props to a list of models, wherever the
-// models came from: the game repos on disk or Supabase.
-// Files and requests can be handed in (from Supabase) instead of read from the
-// local library.
+// library), backlinks and the has_* props to a list of models. Files and
+// requests can be handed in (from Supabase) instead of read from the library.
 function decorate({ kinds, models, errors = [], libraryDir, assets: shared = null, requests: sharedRequests = null, proposals: sharedProposals = null }) {
-  const reqFile = path.join(libraryDir, 'requests.json');
-  const requests = sharedRequests || (fs.existsSync(reqFile) ? JSON.parse(read(reqFile)) : []);
-  const propFile = path.join(libraryDir, 'proposals.json');
-  const proposals = sharedProposals || (fs.existsSync(propFile) ? JSON.parse(read(propFile)) : []);
-  const byId = new Map(models.map((m) => [m.id, m]));
-  for (const m of models) {
-    m.backlinks = [];
-    m.requests = requests.filter((r) => r.model === m.id);
-    m.proposals = proposals.filter((p) => p.model === m.id);
-    const { dir, assets } = shared ? { dir: null, assets: shared.filter((a) => a.model === m.id) } : scanAssets(libraryDir, m);
-    m.assetDir = dir;
-    m.assets = assets;
-    for (const k of Object.keys(ASSETS)) m.props[`has_${k}`] = assets.some((a) => a.kind === k);
-  }
-  for (const m of models) {
-    for (const l of m.links) {
-      const t = byId.get(l.to);
-      if (t) t.backlinks.push({ rel: l.rel, from: m.id });
-      else l.missing = true;
+  const reqFile = libraryDir && path.join(libraryDir, 'requests.json');
+  const requests = sharedRequests || (reqFile && fs.existsSync(reqFile) ? JSON.parse(read(reqFile)) : []);
+  const propFile = libraryDir && path.join(libraryDir, 'proposals.json');
+  const proposals = sharedProposals || (propFile && fs.existsSync(propFile) ? JSON.parse(read(propFile)) : []);
+  const dirs = new Map();
+  let assets = shared;
+  if (!assets) {
+    assets = [];
+    for (const m of models) {
+      const { dir, assets: here } = scanAssets(libraryDir, m);
+      dirs.set(m.id, dir);
+      assets.push(...here.map((a) => ({ ...a, model: m.id })));
     }
   }
-
-  // Card-game events the world does not raise yet.
+  const out = decorateRows({ kinds, models, errors, assets, requests, proposals });
   for (const m of models) {
-    if (m.kind === 'event') m.props.raised_by_world = m.backlinks.some((b) => b.from.startsWith('weather:'));
+    m.assetDir = dirs.get(m.id) || null;
+    m.assets = m.assets.map(({ model, ...a }) => (shared ? { model, ...a } : a));
   }
-
-  return { kinds, assetKinds: Object.keys(ASSETS), models, requests, proposals, errors, builtAt: new Date().toISOString() };
+  return out;
 }
 
 module.exports = { build, decorate, assetKind, slug, humanize, KINDS, ASSETS };

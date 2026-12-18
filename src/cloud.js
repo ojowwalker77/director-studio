@@ -1,42 +1,18 @@
 // Studio's shared data in Supabase: sign-in, the projects you're a member of,
-// and each project's kinds and models. Runs in the app's main process.
+// and each project's kinds and models. Runs in the browser (web/studio.js) and
+// in Node (the CLI), so it touches no files: the caller hands in where the
+// sign-in is kept (storage), or leaves it to the browser's localStorage.
 //
 // The app holds only the publishable key; the database's rules decide what a
 // signed-in person may read or write (see supabase/migrations).
 
-const fs = require('fs');
-const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
 
 const BUCKET = 'studio';
 
-// Keeps the signed-in session in one small file (the app's user data folder).
-function fileStorage(file) {
-  const read = () => {
-    try {
-      return JSON.parse(fs.readFileSync(file, 'utf8'));
-    } catch {
-      return {};
-    }
-  };
-  const write = (all) => {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(all), { mode: 0o600 });
-  };
-  return {
-    getItem: (k) => read()[k] ?? null,
-    setItem: (k, v) => write({ ...read(), [k]: v }),
-    removeItem: (k) => {
-      const all = read();
-      delete all[k];
-      write(all);
-    },
-  };
-}
-
-function connect({ supabaseUrl, supabaseKey, sessionFile }) {
+function connect({ supabaseUrl, supabaseKey, storage, detectSessionInUrl = false }) {
   const db = createClient(supabaseUrl, supabaseKey, {
-    auth: { storage: fileStorage(sessionFile), persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+    auth: { ...(storage ? { storage } : {}), persistSession: true, autoRefreshToken: true, detectSessionInUrl },
   });
 
   const must = ({ data, error }) => {
@@ -67,10 +43,9 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
   }
 
   // The project's shared data, shaped like the local catalog's, from the
-  // cache's rows. Stored pictures and sounds load through studio-media:, which
-  // keeps a copy on disk (see app/main.js).
-  function shape(rows) {
-    const media = (p) => `studio-media://m/${p.split('/').map(encodeURIComponent).join('/')}`;
+  // cache's rows. media(path) gives the address a stored picture or sound
+  // loads from (a signed URL in the browser).
+  function shape(rows, media = (p) => p) {
     const kindOf = (f) => (/\.(png|jpe?g|webp|gif|svg|avif)$/i.test(f) ? 'image' : /\.(mp3|wav|ogg|m4a|aiff?|flac)$/i.test(f) ? 'sound' : /\.(mp4|mov|webm|m4v)$/i.test(f) ? 'video' : 'doc');
     const by = (k) => (a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0);
 
@@ -215,7 +190,20 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
 
   async function download(p) {
     const blob = must(await db.storage.from(BUCKET).download(p));
-    return Buffer.from(await blob.arrayBuffer());
+    const bytes = await blob.arrayBuffer();
+    return typeof Buffer !== 'undefined' ? Buffer.from(bytes) : new Uint8Array(bytes);
+  }
+
+  // Addresses anyone holding them can load for a while (the bucket is private).
+  // Returns { path: url } for the paths that could be signed.
+  async function sign(paths, seconds) {
+    const out = {};
+    for (let i = 0; i < paths.length; i += 500) {
+      const part = paths.slice(i, i + 500);
+      const data = must(await db.storage.from(BUCKET).createSignedUrls(part, seconds));
+      for (const d of data) if (d.signedUrl && !d.error) out[d.path] = d.signedUrl;
+    }
+    return out;
   }
 
   // Hands every change to the project's shared rows to onRow(table, payload).
@@ -232,7 +220,7 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
     channel.subscribe();
   }
 
-  return { db, me, signIn, signOut, shape, code, attach, note, resolve, detach, download, watch, boardList, boardGet, boardCreate, boardSave, boardUpload };
+  return { db, me, signIn, signOut, shape, code, attach, note, resolve, detach, download, sign, watch, boardList, boardGet, boardCreate, boardSave, boardUpload };
 }
 
 module.exports = { connect };

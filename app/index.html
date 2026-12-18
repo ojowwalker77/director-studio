@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' studio-media:; img-src 'self' file: data: studio-media:; media-src file: studio-media:; script-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' %SUPABASE% %SUPABASE_WS%; img-src 'self' data: blob: %SUPABASE%; media-src 'self' blob: %SUPABASE%; script-src 'self'; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com; style-src 'self' 'unsafe-inline'">
   <title>Director Studio</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -18,6 +19,7 @@
   </nav>
   <main id="main"></main>
   <div id="gate" class="drag"></div>
+  <script src="studio.js"></script>
   <script src="md.js"></script>
   <script src="viewer.js"></script>
   <script src="code.js"></script>

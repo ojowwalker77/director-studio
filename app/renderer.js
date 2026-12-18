@@ -547,4 +547,5 @@ document.addEventListener('keydown', (e) => {
 window.studio.onChange(load);
 // A page waiting on someone else (no project yet, an error) looks again when the window comes back.
 window.addEventListener('focus', () => { if (document.body.classList.contains('gated') && !document.querySelector('#gate form')) load(); });
-load();
+// Once every script has run: sound.js and board.js load after this one.
+window.addEventListener('DOMContentLoaded', load);
