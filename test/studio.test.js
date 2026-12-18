@@ -23,6 +23,7 @@ function repos() {
   put('world-engine/crates/we-world/src/land/rock.rs', 'rock.rs');
   put('world-engine/crates/we-world/src/life/plants.rs', 'plants.rs');
   put('world-engine/crates/we-world/src/weather.rs', 'weather.rs');
+  put('world-engine/crates/we-world/src/land/water.rs', 'water.rs');
   return {
     tmp,
     cfg: { cardGameDir: path.join(tmp, 'card-game'), worldEngineDir: path.join(tmp, 'world-engine'), libraryDir: path.join(tmp, 'library') },
@@ -62,7 +63,7 @@ test('catalog: every kind, links resolve, cross-game event link', () => {
   const { cfg } = repos();
   const c = build(cfg);
   assert.deepEqual(c.errors, []);
-  for (const k of ['card', 'tag', 'number', 'event', 'action', 'rule', 'rock', 'plant', 'weather']) {
+  for (const k of ['card', 'tag', 'number', 'event', 'action', 'rule', 'rock', 'plant', 'water', 'weather']) {
     assert.ok(c.models.some((m) => m.kind === k), k);
   }
   const missing = c.models.flatMap((m) => m.links.filter((l) => l.missing));
@@ -206,4 +207,15 @@ test('source: the lines that define a model, and saving an edit to them', () => 
   assert.throws(() => source.save(talus, talus.text), /changed since you opened it/);
   const two = source.save(saved, saved.text + '\n// note');
   assert.equal(two.end, saved.end + 1);
+});
+
+const source = require('../src/source');
+test('water: one model per kind of water, with its doc line and source', () => {
+  const ks = rust.readConsts(fs.readFileSync(path.join(FX, 'water.rs'), 'utf8'), 'kind');
+  assert.deepEqual(ks.map((k) => k.key), ['stream', 'seasonal', 'pond', 'salt', 'spring', 'marsh']);
+  const { cfg } = repos();
+  const c = build(cfg);
+  const pond = c.models.find((m) => m.id === 'water:pond');
+  assert.equal(pond.text, 'Standing water in a hollow.');
+  assert.match(source.spans(pond, cfg)[0].text, /pub const POND/);
 });

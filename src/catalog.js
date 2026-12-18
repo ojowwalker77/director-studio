@@ -15,6 +15,7 @@ const KINDS = [
   { key: 'rule', label: 'Rules', group: 'Card game' },
   { key: 'rock', label: 'Rocks', group: 'World' },
   { key: 'plant', label: 'Plants', group: 'World' },
+  { key: 'water', label: 'Water', group: 'World' },
   { key: 'weather', label: 'Weather events', group: 'World' },
 ];
 
@@ -154,6 +155,13 @@ function worldEngine(root, errors) {
     models.push({ id: `plant:${key}`, kind: 'plant', key, name: humanize(v.variant), text: v.doc, props: row, propDocs: traitDocs, links: [], source: src(plantFile) });
   });
 
+  });
+
+  part('water', () => {
+  const waterFile = path.join(root, 'crates/we-world/src/land/water.rs');
+  for (const c of rust.readConsts(read(waterFile), 'kind')) {
+    models.push({ id: `water:${c.key}`, kind: 'water', key: c.key, name: humanize(c.name.toLowerCase()), text: c.doc, props: {}, links: [], source: src(waterFile) });
+  }
   });
 
   part('weather', () => {

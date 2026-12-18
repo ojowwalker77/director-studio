@@ -127,9 +127,9 @@ function rail() {
   const waiting = S.cat.proposals.filter((p) => p.status === 'pending').length;
   const open = S.cat.requests.filter((r) => r.status === 'open').length;
   $('#todo').replaceChildren(
-    h('button', { class: 'cov review' + (S.review ? ' on' : ''), disabled: !waiting && !S.review, onclick: () => { leaveBoard(); S.review = !S.review; const first = visible()[0]; if (first) S.id = first.id; render(); } },
-      waiting ? [h('b', {}, waiting), waiting === 1 ? ' proposal to review' : ' proposals to review'] : h('span', { class: 'no' }, 'No proposals waiting')),
-open ? h('span', {}, h('b', {}, open), open === 1 ? ' request open for agents' : ' requests open for agents') : h('span', { class: 'no' }, 'No open requests'));
+    h('button', { class: 'kind review' + (S.review ? ' on' : ''), disabled: !waiting && !S.review, onclick: () => { leaveBoard(); S.review = !S.review; const first = visible()[0]; if (first) S.id = first.id; render(); } },
+      waiting ? [h('span', {}, 'To review'), h('span', { class: 'chip' }, waiting)] : h('span', { class: 'no' }, 'No proposals waiting')),
+    h('div', { class: 'reqs' }, open ? [h('span', {}, 'Open requests'), h('span', { class: 'n' }, open)] : h('span', { class: 'no' }, 'No open requests')));
 
   const t = new Date(S.cat.builtAt);
   const me = S.cat.me;
@@ -207,7 +207,9 @@ function detail() {
         : h('span', { class: 'missing' }, `${id} (not defined)`));
   };
 
-  box.replaceChildren(h('div', { class: 'wrap' },
+  if (box.dataset.id !== m.id) { box.dataset.id = m.id; requestAnimationFrame(() => { box.scrollTop = 0; }); }
+  box.replaceChildren(h('header', { class: 'topbar' }, h('span', { class: 'crumb' }, kindLabel(m.kind)), h('span', { class: 'sep' }, '/'), h('span', {}, m.name)),
+    h('div', { class: 'wrap' },
     h('div', { class: 'kicker' }, kindLabel(m.kind).replace(/s$/, ''), m.kind === 'card' ? ` · ${m.props.rarity}` : ''),
     h('h1', {}, m.name),
     h('div', { class: 'key' }, m.id),
@@ -219,12 +221,12 @@ function detail() {
     h('h2', {}, 'Assets'),
     h('div', { class: 'slots' }, SLOTS.map((s) => slot(m, s))),
 
-    h('h2', {}, 'Asks'),
+    h('h2', {}, 'Notes'),
     asks(m),
 
     h('h2', {}, 'Props'),
     h('dl', { class: 'props' }, props.map(([k, v]) => [
-      h('dt', { title: docs[k] || null }, k),
+      h('dt', { title: docs[k] || null }, h('span', {}, k)),
       h('dd', { class: typeof v === 'boolean' ? (v ? 'yes' : 'no') : '' }, typeof v === 'boolean' ? (v ? 'yes' : 'no') : fmt(v)),
     ])),
 
@@ -317,8 +319,9 @@ function proposal(m, p) {
 
 function asks(m) {
   const rows = [...m.requests].reverse();
-  const ta = h('textarea', { placeholder: `Ask for something on ${m.name}…`, onkeydown: (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && ta.value.trim()) { e.preventDefault(); window.studio.note(m.id, ta.value.trim()).then(load); }
+  const send = () => ta.value.trim() && window.studio.note(m.id, ta.value.trim()).then(load);
+  const ta = h('textarea', { rows: 1, placeholder: 'Write a note…', oninput: () => ta.parentNode.classList.toggle('has', !!ta.value.trim()), onkeydown: (e) => {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
   } });
   return h('div', {},
     rows.length ? h('ul', { class: 'asks' }, rows.map((r) => h('li', {},
@@ -326,8 +329,8 @@ function asks(m) {
       h('span', {}, r.file ? `Use ${r.file.split('/').pop()} as its ${r.slot}` : r.note, r.file && r.note ? ` — ${r.note}` : '',
         r.how ? h('span', { class: 'how' }, `${r.resolved_by || ''}: ${r.how}`) : null),
       r.status === 'open' ? h('button', { onclick: () => window.studio.drop(r.id).then(load) }, 'drop') : h('span', {}),
-    ))) : h('div', { class: 'no' }, 'Nothing asked yet. Files you attach and notes you write here become requests agents can pick up.'),
-    h('div', { class: 'ask' }, ta),
+    ))) : null,
+    h('div', { class: 'ask' }, ta, h('button', { class: 'b add-note', title: '⌘↩', onclick: send }, 'Add note')),
   );
 }
 
