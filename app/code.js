@@ -40,9 +40,10 @@ let open = false;
 
 function codeSection(m) {
   const body = h('div', { class: 'code-body' });
-  const toggle = h('button', { class: 'code-toggle' + (open ? ' on' : ''), 'aria-expanded': String(open) }, 'Code');
-  const file = h('a', { class: 'code-file', href: '#', title: 'Open the file in your editor', onclick: (e) => { e.preventDefault(); window.studio.source(m.source.repo, m.source.file); } },
+  const file = h('span', { class: 'path', title: 'Open the file in your editor', onclick: (e) => { e.stopPropagation(); window.studio.source(m.source.repo, m.source.file); } },
     `${m.source.repo}/${m.source.file}`);
+  const toggle = h('button', { class: 'code-row' + (open ? ' on' : ''), 'aria-expanded': String(open) },
+    icon('chevron-right', 'chev'), icon('code', 'glyph'), h('span', { class: 't' }, 'Code'), file);
   const fill = async () => {
     if (!open) return body.replaceChildren();
     let spans = [];
@@ -67,7 +68,7 @@ function codeSection(m) {
     fill();
   });
   fill();
-  return h('section', { class: 'code' }, h('div', { class: 'code-head' }, toggle, file), body);
+  return h('section', { class: 'code' }, toggle, body);
 }
 
 const clean = (err) => String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
@@ -83,8 +84,8 @@ function editor(m, span) {
   // Without the game repo on this computer the lines come from the published
   // snapshot and can be read, not edited.
   const ta = h('textarea', { class: 'src-edit', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', wrap: 'off', readonly: !!span.snapshot });
-  const save = h('button', { class: 'b ok' }, 'Save');
-  const revert = h('button', { class: 'b' }, 'Revert');
+  const save = h('button', { class: 'btn primary small' }, 'Save');
+  const revert = h('button', { class: 'btn small' }, 'Revert');
   const msg = h('span', { class: 'code-msg' });
   const bar = h('div', { class: 'code-bar' }, msg, revert, save);
   const lines = span.start === span.end ? `line ${span.start}` : `lines ${span.start}–${span.end}`;

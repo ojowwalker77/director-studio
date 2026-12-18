@@ -18,26 +18,54 @@ const uid = () => {
 
 function boardEl() {
   if (B.el) return B.el;
+  const tool = (t, ic, title) => h('button', { class: 'ibtn', 'data-tool': t, title, onclick: () => setTool(t) }, icon(ic));
+  const pickImage = h('input', { type: 'file', accept: 'image/*,video/*,audio/*', multiple: true, hidden: true, onchange: (e) => { const c = center(); addFiles([...e.target.files], { x: c.x - 160, y: c.y - 100 }); e.target.value = ''; } });
   const tools = h('div', { class: 'btools' },
-    h('input', { class: 'bname', spellcheck: 'false', onchange: (e) => { mutate(() => (B.board.name = e.target.value.trim() || 'Board')); loadBoards(); } }),
+    tool('select', 'cursor', 'Select and move (V)'),
+    tool('hand', 'hand', 'Move the board (H)'),
+    tool('pen', 'pen', 'Draw (P)'),
+    h('button', { class: 'ibtn', title: 'Add a note (N, or double-click the board)', onclick: () => { const c = center(); addNote(c.x - 100, c.y - 20); } }, icon('note')),
+    h('button', { class: 'ibtn', title: 'Add text (T)', onclick: () => { const c = center(); addNote(c.x - 100, c.y - 20, '', true); } }, icon('text-tool')),
+    h('button', { class: 'ibtn', title: 'Add pictures, clips or sounds', onclick: () => pickImage.click() }, icon('image')),
+    pickImage,
     h('span', { class: 'bsep' }),
-    h('button', { class: 'tool', 'data-tool': 'select', title: 'Select and move (V)', onclick: () => setTool('select') }, 'Select'),
-    h('button', { class: 'tool', 'data-tool': 'pen', title: 'Draw (P)', onclick: () => setTool('pen') }, 'Pen'),
-    h('button', { class: 'tool', title: 'Write a note (double-click the board)', onclick: () => { const c = center(); addNote(c.x - 110, c.y - 20); } }, 'Note'),
+    h('button', { class: 'zoom', title: 'Back to 100%', onclick: () => zoomTo(1) }, '100%'),
   );
   B.layer = h('div', { class: 'layer' });
   B.svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   B.svg.setAttribute('class', 'ink');
   B.layer.append(B.svg);
-  const hint = h('div', { class: 'bhint' }, 'Paste or drop images, video files and sounds. Double-click to write. P to draw.');
+  const hint = h('div', { class: 'bhint' }, 'Paste or drop pictures, clips and sounds. Double-click to write. P to draw.');
   B.el = h('section', { id: 'board' }, B.layer, tools, hint);
-  document.body.append(B.el);
   wire();
   return B.el;
 }
 
+const onBoard = () => typeof S !== 'undefined' && S.place === 'board' && !document.querySelector('.viewer');
+
+function zoomTo(z) {
+  const r = B.el.getBoundingClientRect();
+  const v = B.board.view;
+  const mx = r.width / 2;
+  const my = r.height / 2;
+  v.x = mx - ((mx - v.x) * z) / v.zoom;
+  v.y = my - ((my - v.y) * z) / v.zoom;
+  v.zoom = z;
+  applyView();
+  queueSave();
+}
+
+function renameBoard(name) {
+  if (!B.board) return;
+  mutate(() => (B.board.name = name.trim() || 'Board'));
+  const b = S.boards.find((x) => x.id === B.id);
+  if (b) b.name = B.board.name;
+  nav();
+}
+
 async function openBoard(id) {
   boardEl();
+  if (B.id === id && B.board) return draw();
   // Save what's pending on the board we leave, and if boards are clicked
   // quickly, show only the last one asked for.
   if (B.saveTimer) { clearTimeout(B.saveTimer); B.saveTimer = null; window.studio.saveBoard(B.id, B.board); }
@@ -56,7 +84,6 @@ async function openBoard(id) {
   }
   B.sel = null;
   B.past = [];
-  B.el.querySelector('.bname').value = b.name;
   setTool('select');
   draw();
 }
@@ -102,13 +129,14 @@ function center() {
 function applyView() {
   const v = B.board.view;
   B.layer.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.zoom})`;
-  B.el.style.backgroundPosition = `${v.x}px ${v.y}px`;
-  B.el.style.backgroundSize = `${24 * v.zoom}px ${24 * v.zoom}px`;
+  const z = B.el.querySelector('.zoom');
+  if (z) z.textContent = `${Math.round(v.zoom * 100)}%`;
 }
 
 function setTool(t) {
   B.tool = t;
   B.el.classList.toggle('pen', t === 'pen');
+  B.el.classList.toggle('hand', t === 'hand');
   for (const b of B.el.querySelectorAll('.tool[data-tool]')) b.classList.toggle('on', b.dataset.tool === t);
 }
 
@@ -154,9 +182,10 @@ function pathOf(pts) {
 function build(it) {
   const el = h('div', { class: `it ${it.type}`, 'data-id': it.id });
   const src = it.src ? B.base + encodeURIComponent(it.src) : '';
-  if (it.type === 'image') el.append(h('img', { src, alt: '', draggable: 'false' }));
-  if (it.type === 'video') el.append(h('video', { src, controls: true, loop: true, preload: 'metadata' }));
-  if (it.type === 'audio') el.append(h('div', { class: 'aname' }, it.src), h('audio', { src, controls: true, preload: 'metadata' }));
+  if (it.type === 'image') el.append(h('img', { src, alt: '', draggable: 'false' }), h('div', { class: 'fname' }, it.src));
+  if (it.type === 'video') el.append(h('video', { src, controls: true, loop: true, preload: 'metadata' }), h('div', { class: 'fname' }, it.src));
+  if (it.type === 'audio') el.append(soundRow({ url: src, name: it.src }));
+  if (it.type === 'note' && it.bare) el.classList.add('bare');
   if (it.type === 'embed') {
     // The bar is the handle: the player itself takes every click.
     el.append(
@@ -179,7 +208,7 @@ function build(it) {
 
 function place(type, src, at) {
   const it = { id: uid(), type, src, x: at.x, y: at.y, w: 320, h: 200 };
-  if (type === 'audio') Object.assign(it, { w: 300, h: 64 });
+  if (type === 'audio') Object.assign(it, { w: 280, h: 44 });
   mutate(() => B.board.items.push(it));
   B.sel = it.id;
   // Fit the box to the picture once its real size is known.
@@ -227,8 +256,8 @@ function addEmbed(e, url, at) {
   draw();
 }
 
-function addNote(x, y, text = '') {
-  const it = { id: uid(), type: 'note', text, x, y, w: 240, h: 40 };
+function addNote(x, y, text = '', bare = false) {
+  const it = { id: uid(), type: 'note', text, x, y, w: bare ? 280 : 200, h: 40, ...(bare ? { bare: true } : {}) };
   mutate(() => B.board.items.push(it));
   B.sel = it.id;
   draw();
@@ -280,7 +309,10 @@ function wire() {
     const itEl = e.target.closest('.it');
     const strokeEl = e.target.closest('svg path');
 
-    if (B.tool === 'pen' && !itEl?.matches('.note') ) {
+    if (B.tool === 'hand') {
+      drag = { kind: 'pan', sx: e.clientX, sy: e.clientY, ox: B.board.view.x, oy: B.board.view.y };
+      el.classList.add('panning');
+    } else if (B.tool === 'pen' && !itEl?.matches('.note') ) {
       const s = { id: uid(), type: 'stroke', points: [[p.x, p.y]], width: 2 / Math.max(B.board.view.zoom, 0.5) };
       mutate(() => B.board.items.push(s));
       drag = { kind: 'pen', s };
@@ -289,7 +321,7 @@ function wire() {
       const it = item(id);
       B.sel = id;
       if (e.target.closest('.ntext') && document.activeElement === e.target.closest('.ntext')) { draw(); return; }
-      if (e.target.matches('video, audio') && !e.altKey) { draw(); return; }
+      if ((e.target.matches('video, audio') || e.target.closest('.sound .play')) && !e.altKey) { draw(); return; }
       B.past.push(JSON.stringify(B.board.items));
       const grip = e.target.classList.contains('grip');
       drag = { kind: grip ? 'size' : 'move', it, sx: p.x, sy: p.y, ox: it.x, oy: it.y, ow: it.w, oh: it.h, pts: it.points && it.points.map((q) => [...q]), moved: false };
@@ -363,7 +395,7 @@ function wire() {
   });
 
   document.addEventListener('paste', async (e) => {
-    if (!document.body.classList.contains('boarding')) return;
+    if (!onBoard()) return;
     if (document.activeElement && (document.activeElement.isContentEditable || document.activeElement.tagName === 'INPUT')) return;
     e.preventDefault();
     const c = center();
@@ -388,11 +420,14 @@ function wire() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (!document.body.classList.contains('boarding')) return;
+    if (!onBoard()) return;
     const typing = document.activeElement && (document.activeElement.isContentEditable || /INPUT|TEXTAREA/.test(document.activeElement.tagName));
     if ((e.metaKey || e.ctrlKey) && e.key === 'z' && !typing) { e.preventDefault(); undo(); return; }
     if (typing) { if (e.key === 'Escape') document.activeElement.blur(); return; }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'p') setTool('pen');
+    if (e.key === 'h') setTool('hand');
+    if (e.key === 'n' || e.key === 't') { const c = center(); e.preventDefault(); addNote(c.x - 100, c.y - 20, '', e.key === 't'); }
     if (e.key === 'v' || e.key === 'Escape') setTool('select');
     if ((e.key === 'Backspace' || e.key === 'Delete') && B.sel) {
       const id = B.sel;

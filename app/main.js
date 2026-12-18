@@ -131,9 +131,9 @@ function createWindow() {
     minWidth: 900,
     minHeight: 560,
     // Follows the system's light or dark mode; the page's colours do the same.
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1d1d1c' : '#f6f5f2',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1e1e1e' : '#ffffff',
     titleBarStyle: 'hiddenInset',
-    trafficLightPosition: { x: 16, y: 16 },
+    trafficLightPosition: { x: 18, y: 20 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false },
   });
   win.loadFile(path.join(__dirname, 'index.html'));
