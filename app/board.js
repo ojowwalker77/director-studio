@@ -38,7 +38,12 @@ function boardEl() {
 
 async function openBoard(id) {
   boardEl();
+  // Save what's pending on the board we leave, and if boards are clicked
+  // quickly, show only the last one asked for.
+  if (B.saveTimer) { clearTimeout(B.saveTimer); B.saveTimer = null; window.studio.saveBoard(B.id, B.board); }
+  const ask = (B.asking = id);
   const b = await window.studio.board(id);
+  if (B.asking !== ask) return;
   B.id = id;
   B.base = b.base;
   delete b.base;
@@ -68,7 +73,7 @@ function mutate(fn) {
 
 function queueSave() {
   clearTimeout(B.saveTimer);
-  B.saveTimer = setTimeout(() => window.studio.saveBoard(B.id, B.board), 400);
+  B.saveTimer = setTimeout(() => { B.saveTimer = null; window.studio.saveBoard(B.id, B.board); }, 400);
 }
 
 function undo() {
