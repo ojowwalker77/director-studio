@@ -3,6 +3,9 @@
 const SLOTS = ['image', 'sound', 'model', 'doc'];
 const S = { boards: [], board: null, cat: null, kind: 'card', id: null, q: '', missing: null, review: false, lib: null, doc: null };
 const pending = (m) => m.proposals.filter((p) => p.status === 'pending');
+// Approving a proposal opens a request for agents to ship it. That one is the
+// agents' business: the director sees it on the proposal, not as a note.
+const shipping = () => new Set(S.cat.proposals.map((p) => p.request).filter(Boolean));
 
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
@@ -133,7 +136,8 @@ function rail() {
   }
 
   const waiting = S.cat.proposals.filter((p) => p.status === 'pending').length;
-  const open = S.cat.requests.filter((r) => r.status === 'open').length;
+  const ship = shipping();
+  const open = S.cat.requests.filter((r) => r.status === 'open' && !ship.has(r.id)).length;
   $('#todo').replaceChildren(
     h('button', { class: 'kind review' + (S.review ? ' on' : ''), disabled: !waiting && !S.review, onclick: () => { leaveBoard(); S.lib = null; S.review = !S.review; const first = visible()[0]; if (first) S.id = first.id; render(); } },
       waiting ? [h('span', {}, 'To review'), h('span', { class: 'chip' }, waiting)] : h('span', { class: 'no' }, 'No proposals waiting')),
@@ -230,7 +234,7 @@ function visible() {
 }
 
 function dots(m) {
-  const open = new Set(m.requests.filter((r) => r.status === 'open').map((r) => r.slot));
+  const open = new Set(m.requests.filter((r) => r.status === 'open' && !shipping().has(r.id)).map((r) => r.slot));
   return h('span', { class: 'dots', title: SLOTS.map((s) => `${s}: ${m.props[`has_${s}`] ? 'yes' : 'no'}`).join('  ') },
     SLOTS.map((s) => h('i', { class: (m.props[`has_${s}`] ? 'y' : '') + (open.has(s) ? ' req' : '') })),
     pending(m).length ? h('i', { class: 'prop', title: 'A proposal is waiting for you' }) : null);
@@ -352,7 +356,9 @@ function proposed(m) {
     live.length > 0 && [h('h2', {}, 'Proposed'), ...[...live].reverse().map((p) => proposal(m, p))],
     past.length > 0 && h('div', { class: 'past' }, [...past].reverse().map((p) => {
       const v = p.verdicts[p.verdicts.length - 1];
-      return h('div', {}, h('span', { class: 'st ' + p.status }, p.status), ` ${p.id} · ${p.slot} · round ${p.rounds.length}`, v.note ? ` · “${v.note}”` : '');
+      const req = p.request && m.requests.find((r) => r.id === p.request);
+      const ship = !req ? '' : req.status === 'open' ? ' · in the game soon' : req.status === 'done' ? ' · in the game' : ` · ${req.status}`;
+      return h('div', {}, h('span', { class: 'st ' + p.status }, p.status), ` ${p.id} · ${p.slot} · round ${p.rounds.length}${p.status === 'approved' ? ship : ''}`, v?.note ? ` · “${v.note}”` : '');
     })),
   );
 }
@@ -383,7 +389,8 @@ function proposal(m, p) {
 }
 
 function asks(m) {
-  const rows = [...m.requests].reverse();
+  const ship = shipping();
+  const rows = m.requests.filter((r) => !ship.has(r.id)).reverse();
   const send = () => ta.value.trim() && window.studio.note(m.id, ta.value.trim()).then(load);
   const ta = h('textarea', { rows: 1, placeholder: 'Write a note…', oninput: () => ta.parentNode.classList.toggle('has', !!ta.value.trim()), onkeydown: (e) => {
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); }
