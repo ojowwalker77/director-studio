@@ -1,0 +1,126 @@
+import "tokens/colors.elyx" as colors
+import "blocks/scenes.elyx" as scenes
+import "tokens/type.elyx" as typeface
+import "resources/assets/icons/play.svg" as playIcon
+
+// A screenshot from the game. The tag (Before, After) and the clip badge are hidden unless an instance shows them.
+@variants(clip)
+export shot = frame {
+  left: 0px,
+  top: 0px,
+  width: 320px,
+  height: 200px,
+  fill: colors.color.sunken,
+  corner-radius: 8px,
+  overflow: .clip,
+  children: [art, tag, badge],
+
+  art = frame : scenes.scene {
+    left: 0px,
+    top: 0px,
+    width: 100%,
+    height: 100%
+  }
+
+  tag = frame {
+    left: 10px,
+    top: 10px,
+    height: 22px,
+    display: .none,
+    layout: {stack: {align-items: .center}},
+    fill: rgb(10.1961%, 10.1961%, 10.1961%, 70.1961%),
+    corner-radius: 6px,
+    padding: [0px, 8px],
+    children: tagLabel,
+
+    tagLabel = text {
+      fill: .white,
+      contents: "Before",
+      font-size: 11.5,
+      font-family: typeface.font.sans,
+      font-style: "Medium"
+    }
+  }
+
+  badge = frame {
+    left: 10px,
+    bottom: 10px,
+    height: 24px,
+    display: .none,
+    layout: {stack: {align-items: .center, item-gap: 5px}},
+    fill: rgb(10.1961%, 10.1961%, 10.1961%, 70.1961%),
+    corner-radius: 6px,
+    padding: [0px, 8px, 0px, 6px],
+    children: [badgeGlyph, badgeTime],
+
+    badgeGlyph = asset {
+      width: 12px,
+      height: 12px,
+      fill: .white,
+      contents: playIcon
+    }
+
+    badgeTime = text {
+      fill: .white,
+      contents: "0:14",
+      font-size: 11.5,
+      font-family: typeface.font.sans,
+      font-style: "Medium"
+    }
+  }
+}
+
+// A recorded clip: the same frame with its length.
+export clip = frame : shot {
+  left: 360px,
+  top: 0px,
+
+  badge {
+    display: .visible
+  }
+}
+
+// An attached sound: waveform glyph, file name, length.
+export soundFile = frame {
+  left: 0px,
+  top: 240px,
+  width: 320px,
+  height: 44px,
+  layout: {stack: {align-items: .center, item-gap: 10px}},
+  fill: colors.color.surface,
+  border: colors.color.line,
+  corner-radius: 8px,
+  padding: [0px, 12px, 0px, 6px],
+  children: [playButton, soundName, soundLength],
+
+  playButton = frame {
+    width: 32px,
+    height: 32px,
+    layout: {stack: {justify-content: .center, align-items: .center}},
+    fill: colors.color.sunken,
+    corner-radius: 6px,
+    children: playGlyph,
+
+    playGlyph = asset {
+      width: 12px,
+      height: 12px,
+      fill: colors.color.ink-soft,
+      contents: playIcon
+    }
+  }
+
+  soundName = text {
+    width: 100%,
+    fill: colors.color.ink-soft,
+    contents: "boulder_land_01.wav",
+    font-size: 13,
+    font-family: typeface.font.sans
+  }
+
+  soundLength = text {
+    fill: colors.color.ink-faint,
+    contents: "0:02",
+    font-size: 12,
+    font-family: typeface.font.sans
+  }
+}

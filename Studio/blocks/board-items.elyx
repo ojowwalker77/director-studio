@@ -1,0 +1,72 @@
+import "tokens/colors.elyx" as colors
+import "tokens/type.elyx" as typeface
+import "controls/media.elyx" as media
+
+// A note dropped on a board: plain paper, a soft lift off the canvas.
+export boardNote = frame {
+  left: 0px,
+  top: 0px,
+  width: 200px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 8px}},
+  fill: colors.color.surface,
+  shadow: [
+    {
+      drop-shadow: {
+        color: rgb(0%, 0%, 0%, 5.8824%),
+        offset: point(0px, 1px),
+        blur-radius: 2px
+      }
+    },
+    {
+      drop-shadow: {
+        color: rgb(0%, 0%, 0%, 7.8431%),
+        offset: point(0px, 6px),
+        blur-radius: 16px
+      }
+    }
+  ],
+  corner-radius: 4px,
+  padding: [14px, 14px, 12px],
+  children: [noteText, noteBy],
+
+  noteText = text {
+    width: 100%,
+    fill: colors.color.ink,
+    contents: "Light should come from low on the left. Long shadows.",
+    font-size: 15,
+    font-family: typeface.font.serif,
+    line-height: 1.45
+  }
+
+  noteBy = text {
+    fill: colors.color.ink-faint,
+    contents: "Mara",
+    font-size: 11.5,
+    font-family: typeface.font.sans
+  }
+}
+
+// A picture or clip pasted onto a board, with its file name under it.
+export boardPicture = frame {
+  left: 0px,
+  top: 240px,
+  width: 280px,
+  layout: {stack: {direction: .column, align-items: .stretch, item-gap: 6px}},
+  children: [picture, fileName],
+
+  picture = frame : media.shot {
+    width: 100%,
+    height: 176px,
+    corner-radius: 4px,
+    shadow[0].drop-shadow.blur-radius: 16px,
+    shadow[0].drop-shadow.color: rgb(0%, 0%, 0%, 7.8431%),
+    shadow[0].drop-shadow.offset: [0px, 6px]
+  }
+
+  fileName = text {
+    fill: colors.color.ink-faint,
+    contents: "quarry_ref_03.jpg",
+    font-size: 11.5,
+    font-family: typeface.font.sans
+  }
+}

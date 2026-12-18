@@ -1,0 +1,25 @@
+// Light appearance: plain white with neutral greys, ink type, colour only for status.
+export color = tokens {
+  canvas: rgb(92.9412%, 92.9412%, 92.9412%),
+  window: .white,
+  sidebar: rgb(96.8627%, 96.8627%, 96.8627%),
+  surface: .white,
+  sunken: rgb(95.6863%, 95.6863%, 95.6863%),
+  hover: rgb(93.3333%, 93.3333%, 93.3333%),
+  selected: rgb(92.1569%, 92.1569%, 92.1569%),
+  line: rgb(89.8039%, 89.8039%, 89.8039%),
+  line-strong: rgb(83.1373%, 83.1373%, 83.1373%),
+  ink: rgb(10.1961%, 10.1961%, 10.1961%),
+  ink-soft: rgb(22.7451%, 22.7451%, 22.7451%),
+  ink-muted: rgb(45.098%, 45.098%, 45.098%),
+  ink-faint: rgb(63.9216%, 63.9216%, 63.9216%),
+  on-ink: .white,
+  approved: rgb(30.9804%, 47.8431%, 30.5882%),
+  approved-soft: rgb(89.4118%, 92.549%, 87.451%),
+  changes: rgb(63.5294%, 41.5686%, 12.1569%),
+  changes-soft: rgb(95.2941%, 90.5882%, 82.7451%),
+  rejected: rgb(66.2745%, 28.6275%, 22.7451%),
+  rejected-soft: rgb(95.2941%, 87.451%, 85.4902%),
+  scrim: rgb(8.6275%, 8.6275%, 8.6275%, 94.1176%),
+  scrim-ink: .whitesmoke
+}

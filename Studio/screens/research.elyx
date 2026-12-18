@@ -1,0 +1,307 @@
+import "tokens/colors.elyx" as colors
+import "blocks/scenes.elyx" as scenes
+import "tokens/type.elyx" as typeface
+import "controls/button.elyx" as buttons
+import "controls/icon-button.elyx" as iconButtons
+import "resources/assets/icons/plus.svg" as plusIcon
+import "controls/nav-item.elyx" as navItems
+import "blocks/sidebar.elyx" as sidebars
+import "resources/assets/icons/more.svg" as moreIcon
+import "blocks/doc-cover.elyx" as docs
+
+// Research: the documents behind the art, kept on shelves by subject. Open one to read it.
+export researchScreen = frame {
+  left: 0px,
+  top: 0px,
+  width: 1280px,
+  height: 800px,
+  layout: {stack: {align-items: .stretch}},
+  fill: colors.color.window,
+  border: {color: rgb(0%, 0%, 0%, 12.1569%), width: 0.5px},
+  shadow: {
+    drop-shadow: {
+      color: rgb(0%, 0%, 0%, 14.1176%),
+      offset: point(0px, 16px),
+      blur-radius: 48px
+    }
+  },
+  corner-radius: 10px,
+  overflow: .clip,
+  children: [nav, main],
+
+  nav = frame : sidebars.sidebar {
+    content {
+      places {
+        @with-variant(navItems.navItemSelected)
+        research {}
+      }
+    }
+  }
+
+  main = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .center}},
+    overflow: .clip,
+    children: [topBar, page],
+
+    topBar = frame {
+      width: 100%,
+      height: 52px,
+      layout: {
+        stack: {justify-content: .end, align-items: .center, item-gap: 4px}
+      },
+      padding: [0px, 16px],
+      children: [addButton, moreButton],
+
+      addButton = frame : buttons.quietButton {
+        height: 28px,
+
+        glyph {
+          width: 14px,
+          height: 14px,
+          contents: plusIcon,
+          display: .visible
+        }
+
+        label {
+          contents: "Add document",
+          font-size: 12.5
+        }
+      }
+
+      moreButton = frame : iconButtons.iconButton {
+        glyph {
+          contents: moreIcon
+        }
+      }
+    }
+
+    page = frame {
+      width: 804px,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 36px}
+      },
+      padding: [12px, 0px, 40px],
+      children: [pageHead, shelfLand, shelfWater],
+
+      pageHead = frame {
+        layout: {stack: {direction: .column, item-gap: 4px}},
+        children: [pageTitle, pageSub],
+
+        pageTitle = text {
+          fill: colors.color.ink,
+          contents: "Research",
+          font-size: 30,
+          font-family: typeface.font.serif
+        }
+
+        pageSub = text {
+          fill: colors.color.ink-muted,
+          contents: "What the world is built on. 23 documents on 4 shelves.",
+          font-size: 14,
+          font-family: typeface.font.sans
+        }
+      }
+
+      shelfLand = frame {
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 14px}
+        },
+        children: [landHead, landRow, landLedge],
+
+        landHead = frame {
+          layout: {
+            stack: {justify-content: .space-between, align-items: .center}
+          },
+          children: [landName, landCount],
+
+          landName = text {
+            fill: colors.color.ink,
+            contents: "Stone and land",
+            font-size: 18,
+            font-family: typeface.font.serif
+          }
+
+          landCount = text {
+            fill: colors.color.ink-faint,
+            contents: "8 documents",
+            font-size: 12.5,
+            font-family: typeface.font.sans
+          }
+        }
+
+        landRow = frame {
+          layout: {stack: {item-gap: 16px}},
+          children: [landOne, landTwo, landThree, landFour, landFive],
+
+          landOne = frame : docs.docCover {}
+
+          landTwo = frame : docs.docPicture {}
+
+          landThree = frame : docs.docCover {
+            kind {
+              contents: "Article"
+            }
+
+            docTitle {
+              contents: "Why moss grows on the north side"
+            }
+
+            source {
+              contents: "Field Notes, 2019"
+            }
+          }
+
+          landFour = frame : docs.docCover {
+            kind {
+              contents: "Notes"
+            }
+
+            docTitle {
+              contents: "Highland pass: what the player sees first"
+            }
+
+            source {
+              contents: "Mara, March"
+            }
+          }
+
+          landFive = frame : docs.docPicture {
+            cover {
+              sky {
+                fill[0].linear-gradient.stops[1].color: rgb(71.3726%, 71.7647%, 72.1569%),
+                fill[0].linear-gradient.stops[0].color: rgb(54.902%, 55.2941%, 55.6863%)
+              }
+
+              subject {
+                left: 10%,
+                top: 40%,
+                width: 70%,
+                height: 60%
+              }
+            }
+
+            source {
+              contents: "Photos, Jonas"
+            }
+
+            docTitle {
+              contents: "Granite, close up"
+            }
+          }
+        }
+
+        landLedge = shape {
+          height: 1px,
+          fill: colors.color.line-strong,
+          type: .rect
+        }
+      }
+
+      shelfWater = frame {
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 14px}
+        },
+        children: [waterHead, waterRow, waterLedge],
+
+        waterHead = frame {
+          layout: {
+            stack: {justify-content: .space-between, align-items: .center}
+          },
+          children: [waterName, waterCount],
+
+          waterName = text {
+            fill: colors.color.ink,
+            contents: "Water and weather",
+            font-size: 18,
+            font-family: typeface.font.serif
+          }
+
+          waterCount = text {
+            fill: colors.color.ink-faint,
+            contents: "6 documents",
+            font-size: 12.5,
+            font-family: typeface.font.sans
+          }
+        }
+
+        waterRow = frame {
+          layout: {stack: {item-gap: 16px}},
+          children: [waterOne, waterTwo, waterThree, waterFour, waterFive],
+
+          waterOne = frame : docs.docPicture {
+            docTitle {
+              contents: "Falls at Hverfell, in fog"
+            }
+
+            @with-variant(scenes.waterScene)
+            cover {
+              left: 0px
+            }
+          }
+
+          waterTwo = frame : docs.docCover {
+            docTitle {
+              contents: "How foam forms below a waterfall"
+            }
+
+            source {
+              contents: "Hydrology Review"
+            }
+          }
+
+          waterThree = frame : docs.docPicture {
+            source {
+              contents: "Painting, Turner"
+            }
+
+            docTitle {
+              contents: "Storm light over the sea"
+            }
+
+            @with-variant(scenes.stormScene)
+            cover {
+              left: 0px,
+              top: 0px
+            }
+          }
+
+          waterFour = frame : docs.docCover {
+            kind {
+              contents: "Article"
+            }
+
+            docTitle {
+              contents: "Snow that sounds right underfoot"
+            }
+
+            source {
+              contents: "Game Audio Forum"
+            }
+          }
+
+          waterFive = frame : docs.docPicture {
+            source {
+              contents: "Photos, Mara"
+            }
+
+            docTitle {
+              contents: "First snow, high passes"
+            }
+
+            @with-variant(scenes.snowScene)
+            cover {
+              top: 0px
+            }
+          }
+        }
+
+        waterLedge = shape {
+          height: 1px,
+          fill: colors.color.line-strong,
+          type: .rect
+        }
+      }
+    }
+  }
+}

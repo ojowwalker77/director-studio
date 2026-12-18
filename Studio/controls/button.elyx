@@ -1,0 +1,71 @@
+import "tokens/colors.elyx" as colors
+import "tokens/type.elyx" as typeface
+import "resources/assets/icons/check.svg" as checkIcon
+
+// Standard button: hairline outline on the surface. The glyph is hidden unless an instance shows it.
+@variants(primaryButton, quietButton)
+export button = frame {
+  left: 0px,
+  top: 0px,
+  height: 32px,
+  layout: {
+    stack: {justify-content: .center, align-items: .center, item-gap: 6px}
+  },
+  fill: colors.color.surface,
+  border: colors.color.line-strong,
+  corner-radius: 8px,
+  padding: [0px, 12px],
+  children: [glyph, label],
+
+  glyph = asset {
+    width: 16px,
+    height: 16px,
+    display: .none,
+    fill: colors.color.ink-soft,
+    contents: checkIcon
+  }
+
+  label = text {
+    fill: colors.color.ink,
+    contents: "Button",
+    font-size: 13,
+    font-family: typeface.font.sans,
+    font-style: "Medium"
+  }
+}
+
+// The one strong action in a place: solid ink.
+export primaryButton = frame : button {
+  left: 165px,
+  top: 0px,
+  border[0].color: colors.color.ink,
+  fill[0].color: colors.color.ink,
+
+  label {
+    fill[0].color: colors.color.on-ink,
+    contents: "Approve"
+  }
+
+  glyph {
+    fill[0].color: colors.color.on-ink
+  }
+}
+
+// Toolbar-weight action: no fill, no outline.
+export quietButton = frame : button {
+  left: 342px,
+  top: 0px,
+  padding-left: 8px,
+  padding-right: 8px,
+  border[0]: .nil,
+  fill[0]: .nil,
+
+  label {
+    fill[0].color: colors.color.ink-soft,
+    font-style: "Regular"
+  }
+
+  glyph {
+    fill[0].color: colors.color.ink-muted
+  }
+}

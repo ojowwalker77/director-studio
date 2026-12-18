@@ -1,0 +1,5 @@
+export font = tokens {
+  sans: "Inter",
+  serif: "Charter",
+  mono: "Menlo"
+}

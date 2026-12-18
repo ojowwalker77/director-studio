@@ -1,0 +1,29 @@
+import "tokens/colors.elyx" as colors
+import "tokens/type.elyx" as typeface
+
+// One line of a model's properties: the field name as the code spells it, then its value in plain words. A hairline under each.
+export propRow = frame {
+  left: 0px,
+  top: 0px,
+  width: 640px,
+  height: 40px,
+  layout: {stack: {align-items: .center}},
+  border: {color: colors.color.line, sides: .bottom},
+  children: [key, value],
+
+  key = text {
+    width: 200px,
+    fill: colors.color.ink-muted,
+    contents: "has_sound",
+    font-size: 12.5,
+    font-family: typeface.font.mono
+  }
+
+  value = text {
+    width: 100%,
+    fill: colors.color.ink,
+    contents: "Yes",
+    font-size: 13.5,
+    font-family: typeface.font.sans
+  }
+}

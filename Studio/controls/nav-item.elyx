@@ -1,0 +1,108 @@
+import "tokens/colors.elyx" as colors
+import "tokens/type.elyx" as typeface
+import "resources/assets/icons/inbox.svg" as inboxIcon
+import "resources/assets/icons/chevron-right.svg" as chevronRightIcon
+
+// Sidebar row: glyph, label, and an optional count on the right.
+@variants(navItemSelected, navGroup, navModel)
+export navItem = frame {
+  left: 0px,
+  top: 0px,
+  width: 240px,
+  height: 32px,
+  layout: {stack: {align-items: .center, item-gap: 10px}},
+  corner-radius: 8px,
+  padding: [0px, 10px],
+  children: [glyph, label, count],
+
+  glyph = asset {
+    width: 16px,
+    height: 16px,
+    fill: colors.color.ink-muted,
+    contents: inboxIcon
+  }
+
+  label = text {
+    width: 100%,
+    fill: colors.color.ink-soft,
+    contents: "To review",
+    font-size: 13.5,
+    font-family: typeface.font.sans
+  }
+
+  count = text {
+    fill: colors.color.ink-faint,
+    contents: "",
+    font-size: 12,
+    font-family: typeface.font.sans
+  }
+}
+
+// The current place.
+export navItemSelected = frame : navItem {
+  left: 0px,
+  top: 60px,
+  fill[0].color: colors.color.selected,
+
+  count {
+    fill[0].color: colors.color.ink-muted
+  }
+
+  label {
+    fill[0].color: colors.color.ink,
+    font-style: "Medium"
+  }
+
+  glyph {
+    fill[0].color: colors.color.ink
+  }
+}
+
+// A model group: a disclosure chevron in place of the glyph.
+export navGroup = frame : navItem {
+  left: 0px,
+  top: 120px,
+
+  glyph {
+    fill[0].color: colors.color.ink-faint,
+    width: 14px,
+    height: 14px,
+    contents: chevronRightIcon
+  }
+
+  label {
+    contents: "Rocks"
+  }
+}
+
+// A model inside an open group, set in under its group's label.
+@variants(navModelSelected)
+export navModel = frame : navItem {
+  left: 0px,
+  top: 180px,
+  height: 30px,
+  padding-top: 0px,
+  padding-left: 34px,
+  padding-bottom: 0px,
+  padding-right: 10px,
+
+  glyph {
+    display: .none
+  }
+
+  label {
+    contents: "Granite boulder",
+    font-size: 13
+  }
+}
+
+export navModelSelected = frame : navModel {
+  left: 0px,
+  top: 240px,
+  fill[0].color: colors.color.selected,
+
+  label {
+    fill[0].color: colors.color.ink,
+    font-style: "Medium"
+  }
+}

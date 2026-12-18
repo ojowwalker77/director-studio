@@ -1,0 +1,299 @@
+// Stand-in game art for screenshots and clips. Every part is placed in percent, so a scene fills whatever frame holds it.
+@variants(waterScene, plantScene, snowScene, stormScene, cardScene)
+export scene = frame {
+  left: 0px,
+  top: 0px,
+  width: 320px,
+  height: 200px,
+  overflow: .clip,
+  children: [sky, far, mid, ground, subject, glint],
+
+  sky = shape {
+    left: 0%,
+    top: 0%,
+    width: 100%,
+    height: 100%,
+    fill: {
+      linear-gradient: {
+        angle: 180deg,
+        stops: [
+          stop(0%, rgb(76.0784%, 76.8627%, 77.6471%)),
+          stop(100%, rgb(89.4118%, 89.8039%, 90.1961%))
+        ]
+      }
+    },
+    type: .rect
+  }
+
+  far = shape {
+    left: -20%,
+    top: 38%,
+    width: 90%,
+    height: 60%,
+    fill: rgb(60.3922%, 61.1765%, 61.9608%),
+    type: .ellipse
+  }
+
+  mid = shape {
+    left: 40%,
+    top: 46%,
+    width: 90%,
+    height: 55%,
+    fill: rgb(51.3726%, 52.1569%, 52.9412%),
+    type: .ellipse
+  }
+
+  ground = shape {
+    left: 0%,
+    top: 72%,
+    width: 100%,
+    height: 28%,
+    fill: {
+      linear-gradient: {
+        angle: 180deg,
+        stops: [
+          stop(0%, rgb(41.5686%, 42.3529%, 42.7451%)),
+          stop(100%, rgb(29.0196%, 29.4118%, 29.8039%))
+        ]
+      }
+    },
+    type: .rect
+  }
+
+  subject = shape {
+    left: 30%,
+    top: 46%,
+    width: 34%,
+    height: 40%,
+    fill: {
+      linear-gradient: {
+        angle: 160deg,
+        stops: [
+          stop(0%, rgb(66.2745%, 66.6667%, 67.0588%)),
+          stop(100%, rgb(35.6863%, 36.0784%, 36.4706%))
+        ]
+      }
+    },
+    type: .ellipse
+  }
+
+  glint = shape {
+    left: 36%,
+    top: 50%,
+    width: 12%,
+    height: 8%,
+    opacity: 0.25,
+    fill: .white,
+    type: .ellipse
+  }
+}
+
+export waterScene = frame : scene {
+  left: 360px,
+  top: 0px,
+
+  subject {
+    fill[0].color: rgb(81.1765%, 89.0196%, 88.6274%),
+    left: 10%,
+    top: 70%,
+    width: 80%,
+    height: 6%,
+    opacity: 0.55
+  }
+
+  mid {
+    fill[0].color: rgb(42.3529%, 52.1569%, 50.1961%),
+    top: 50%
+  }
+
+  far {
+    fill[0].color: rgb(49.8039%, 58.8235%, 57.6471%),
+    top: 40%
+  }
+
+  ground {
+    fill[0].linear-gradient.stops[1].color: rgb(18.4314%, 33.3333%, 37.6471%),
+    fill[0].linear-gradient.stops[0].color: rgb(36.8627%, 56.0784%, 57.2549%),
+    top: 62%,
+    height: 38%
+  }
+
+  sky {
+    fill[0].linear-gradient.stops[1].color: rgb(86.2745%, 89.0196%, 87.451%),
+    fill[0].linear-gradient.stops[0].color: rgb(72.549%, 78.8235%, 80%)
+  }
+
+  glint {
+    left: 45%,
+    top: 82%,
+    width: 30%,
+    height: 3%,
+    opacity: 0.4
+  }
+}
+
+export plantScene = frame : scene {
+  left: 720px,
+  top: 0px,
+
+  mid {
+    fill[0].color: rgb(37.2549%, 43.9216%, 28.2353%)
+  }
+
+  far {
+    fill[0].color: rgb(49.0196%, 54.1176%, 38.8235%)
+  }
+
+  subject {
+    fill[0].radial-gradient.stops[1].color: rgb(30.1961%, 36.8627%, 20%),
+    fill[0].radial-gradient.stops[0].color: rgb(55.6863%, 62.7451%, 37.6471%),
+    left: 36%,
+    top: 20%,
+    width: 28%,
+    height: 62%,
+    fill[0].linear-gradient.from: .nil,
+    fill[0].linear-gradient.to: .nil
+  }
+
+  ground {
+    fill[0].linear-gradient.stops[1].color: rgb(22.7451%, 25.4902%, 16.0784%),
+    fill[0].linear-gradient.stops[0].color: rgb(33.7255%, 37.6471%, 23.5294%)
+  }
+
+  sky {
+    fill[0].linear-gradient.stops[1].color: rgb(90.1961%, 90.9804%, 90.5882%),
+    fill[0].linear-gradient.stops[0].color: rgb(77.6471%, 79.6078%, 78.8235%)
+  }
+
+  glint {
+    left: 44%,
+    top: 30%,
+    width: 8%,
+    height: 10%,
+    opacity: 0.18
+  }
+}
+
+export snowScene = frame : scene {
+  left: 0px,
+  top: 240px,
+
+  mid {
+    fill[0].color: rgb(83.5294%, 85.098%, 86.2745%)
+  }
+
+  far {
+    fill[0].color: rgb(71.3726%, 73.7255%, 76.0784%)
+  }
+
+  subject {
+    fill[0].linear-gradient.stops[1].color: rgb(76.4706%, 79.2157%, 81.5686%),
+    fill[0].linear-gradient.stops[0].color: .white,
+    left: 52%,
+    top: 52%,
+    width: 22%,
+    height: 26%
+  }
+
+  ground {
+    fill[0].linear-gradient.stops[1].color: rgb(85.098%, 86.6667%, 87.8431%),
+    fill[0].linear-gradient.stops[0].color: rgb(94.902%, 95.2941%, 94.902%)
+  }
+
+  sky {
+    fill[0].linear-gradient.stops[1].color: rgb(93.3333%, 94.1176%, 94.1176%),
+    fill[0].linear-gradient.stops[0].color: rgb(78.0392%, 80%, 82.3529%)
+  }
+
+  glint {
+    left: 56%,
+    top: 55%,
+    opacity: 0.6
+  }
+}
+
+export stormScene = frame : scene {
+  left: 360px,
+  top: 240px,
+
+  glint {
+    fill[0].color: rgb(95.6863%, 93.7255%, 84.7059%),
+    left: 62%,
+    top: 14%,
+    width: 2%,
+    height: 44%,
+    opacity: 0.7
+  }
+
+  subject {
+    fill[0].color: rgb(36.8627%, 38.4314%, 40%),
+    left: 8%,
+    top: -18%,
+    width: 70%,
+    height: 46%,
+    opacity: 0.9
+  }
+
+  mid {
+    fill[0].color: rgb(20%, 21.5686%, 22.7451%)
+  }
+
+  far {
+    fill[0].color: rgb(24.3137%, 25.8824%, 27.451%)
+  }
+
+  ground {
+    fill[0].linear-gradient.stops[1].color: rgb(12.1569%, 12.9412%, 12.549%),
+    fill[0].linear-gradient.stops[0].color: rgb(18.0392%, 19.2157%, 18.8235%)
+  }
+
+  sky {
+    fill[0].linear-gradient.stops[1].color: rgb(55.2941%, 56.0784%, 55.6863%),
+    fill[0].linear-gradient.stops[0].color: rgb(29.0196%, 30.5882%, 32.9412%)
+  }
+}
+
+export cardScene = frame : scene {
+  left: 720px,
+  top: 240px,
+
+  glint {
+    fill[0].color: rgb(35.2941%, 36.0784%, 37.2549%),
+    left: 41%,
+    top: 26%,
+    width: 18%,
+    height: 28%,
+    opacity: 0.8
+  }
+
+  subject {
+    fill[0].linear-gradient.from: [50%, 0%],
+    fill[0].linear-gradient.to: [50%, 100%],
+    fill[0].linear-gradient.stops[1].color: rgb(81.1765%, 81.1765%, 81.5686%),
+    fill[0].linear-gradient.stops[0].color: rgb(94.902%, 94.902%, 94.902%),
+    left: 33%,
+    top: 10%,
+    height: 80%,
+    type: .rect,
+    corner-radius: 10px
+  }
+
+  sky {
+    fill[0].linear-gradient.from: [32.899%, 3.0154%],
+    fill[0].linear-gradient.to: [67.101%, 96.9846%],
+    fill[0].linear-gradient.stops[1].color: rgb(14.902%, 15.2941%, 15.6863%),
+    fill[0].linear-gradient.stops[0].color: rgb(29.0196%, 29.4118%, 30.1961%)
+  }
+
+  ground {
+    display: .none
+  }
+
+  mid {
+    display: .none
+  }
+
+  far {
+    display: .none
+  }
+}

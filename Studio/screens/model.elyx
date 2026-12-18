@@ -1,0 +1,426 @@
+import "tokens/colors.elyx" as colors
+import "controls/media.elyx" as media
+import "tokens/type.elyx" as typeface
+import "controls/button.elyx" as buttons
+import "controls/status.elyx" as statuses
+import "resources/assets/icons/chevron-right.svg" as chevronRightIcon
+import "controls/icon-button.elyx" as iconButtons
+import "controls/nav-item.elyx" as navItems
+import "blocks/sidebar.elyx" as sidebars
+import "resources/assets/icons/more.svg" as moreIcon
+import "controls/prop-row.elyx" as props
+import "resources/assets/icons/code.svg" as codeIcon
+import "resources/assets/icons/attach.svg" as attachIcon
+
+// A model's page: what it is in plain words, its properties as a quiet table, what's attached, the code folded away, and the director's own notes.
+export modelScreen = frame {
+  doc: "Shown scrolled to its full length; the window itself is 800px tall.",
+  left: 0px,
+  top: 0px,
+  width: 1280px,
+  height: 1072px,
+  layout: {stack: {align-items: .stretch}},
+  fill: colors.color.window,
+  border: {color: rgb(0%, 0%, 0%, 12.1569%), width: 0.5px},
+  shadow: {
+    drop-shadow: {
+      color: rgb(0%, 0%, 0%, 14.1176%),
+      offset: point(0px, 16px),
+      blur-radius: 48px
+    }
+  },
+  corner-radius: 10px,
+  overflow: .clip,
+  children: [nav, main],
+
+  nav = frame : sidebars.sidebar {
+    height: 100%,
+
+    content {
+      models {
+        @with-variant(navItems.navModelSelected)
+        granite {}
+      }
+    }
+  }
+
+  main = frame {
+    width: 100%,
+    layout: {stack: {direction: .column, align-items: .center}},
+    overflow: .clip,
+    children: [topBar, page],
+
+    topBar = frame {
+      width: 100%,
+      height: 52px,
+      layout: {stack: {justify-content: .space-between, align-items: .center}},
+      padding: [0px, 16px, 0px, 24px],
+      children: [crumbs, moreButton],
+
+      crumbs = frame {
+        layout: {stack: {align-items: .center, item-gap: 6px}},
+        children: [crumbGroup, crumbChevron, crumbModel],
+
+        crumbGroup = text {
+          fill: colors.color.ink-muted,
+          contents: "Rocks",
+          font-size: 13,
+          font-family: typeface.font.sans
+        }
+
+        crumbChevron = asset {
+          width: 12px,
+          height: 12px,
+          fill: colors.color.ink-faint,
+          contents: chevronRightIcon
+        }
+
+        crumbModel = text {
+          fill: colors.color.ink-soft,
+          contents: "Granite boulder",
+          font-size: 13,
+          font-family: typeface.font.sans
+        }
+      }
+
+      moreButton = frame : iconButtons.iconButton {
+        glyph {
+          contents: moreIcon
+        }
+      }
+    }
+
+    page = frame {
+      width: 680px,
+      layout: {
+        stack: {direction: .column, align-items: .stretch, item-gap: 36px}
+      },
+      padding: [16px, 0px, 48px],
+      children: [intro, propsSection, filesSection, codeSection, notesSection],
+
+      intro = frame {
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+        },
+        children: [modelTitle, description, pending],
+
+        modelTitle = text {
+          fill: colors.color.ink,
+          contents: "Granite boulder",
+          font-size: 32,
+          font-family: typeface.font.serif
+        }
+
+        description = text {
+          width: 100%,
+          fill: colors.color.ink-soft,
+          contents: "A big, rounded stone left behind by the old glacier. It marks the edges of paths in the highlands and quarry, so players can read where they can walk. Heavy and still: nothing moves it.",
+          font-size: 16,
+          font-family: typeface.font.serif,
+          line-height: 1.6
+        }
+
+        pending = frame {
+          layout: {stack: {align-items: .center, item-gap: 10px}},
+          padding: [4px, 0px, 0px],
+          children: [pendingStatus, pendingLink],
+
+          pendingStatus = frame : statuses.status {
+            label {
+              contents: "1 proposal waiting"
+            }
+          }
+
+          pendingLink = text {
+            fill: colors.color.ink-muted,
+            contents: "Weathered surface, fewer bright highlights",
+            font-size: 13,
+            font-family: typeface.font.sans,
+            underline: .single
+          }
+        }
+      }
+
+      propsSection = frame {
+        layout: {stack: {direction: .column, align-items: .stretch}},
+        children: [
+          propsHead,
+          rowSound,
+          rowLinks,
+          rowSize,
+          rowWhere,
+          rowBreak,
+          rowLod
+        ],
+
+        propsLabel = text {
+          fill: colors.color.ink-faint,
+          contents: "Properties",
+          font-size: 12,
+          font-family: typeface.font.sans
+        }
+
+        rowSound = frame : props.propRow {
+          width: .auto,
+          border[0].sides: [.top, .bottom]
+        }
+
+        rowLinks = frame : props.propRow {
+          width: .auto,
+
+          value {
+            contents: "Mossy outcrop, River stones"
+          }
+
+          key {
+            contents: "links"
+          }
+        }
+
+        rowSize = frame : props.propRow {
+          width: .auto,
+
+          value {
+            contents: "Large, about 2 to 3 metres across"
+          }
+
+          key {
+            contents: "size"
+          }
+        }
+
+        rowWhere = frame : props.propRow {
+          width: .auto,
+
+          value {
+            contents: "Quarry, Highland pass"
+          }
+
+          key {
+            contents: "spawns_in"
+          }
+        }
+
+        rowBreak = frame : props.propRow {
+          width: .auto,
+
+          value {
+            contents: "No"
+          }
+
+          key {
+            contents: "breakable"
+          }
+        }
+
+        rowLod = frame : props.propRow {
+          width: .auto,
+
+          value {
+            contents: "3"
+          }
+
+          key {
+            contents: "detail_levels"
+          }
+        }
+      }
+
+      filesSection = frame {
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 12px}
+        },
+        children: [filesHead, shots, sounds],
+
+        filesHead = frame {
+          layout: {
+            stack: {justify-content: .space-between, align-items: .center}
+          },
+          children: [filesLabel, attachButton],
+
+          filesLabel = text {
+            fill: colors.color.ink-faint,
+            contents: "Pictures and sounds",
+            font-size: 12,
+            font-family: typeface.font.sans
+          }
+
+          attachButton = frame : buttons.quietButton {
+            height: 26px,
+
+            glyph {
+              width: 14px,
+              height: 14px,
+              contents: attachIcon,
+              display: .visible
+            }
+
+            label {
+              contents: "Attach",
+              font-size: 12.5
+            }
+          }
+        }
+
+        shots = frame {
+          layout: {stack: {item-gap: 8px}},
+          children: [shotOne, shotTwo, shotThree],
+
+          shotOne = frame : media.shot {
+            width: 100%,
+            height: 136px
+          }
+
+          shotTwo = frame : media.clip {
+            width: 100%,
+            height: 136px,
+
+            art {
+              subject {
+                left: 8%,
+                top: 30%,
+                width: 70%,
+                height: 80%
+              }
+            }
+          }
+
+          shotThree = frame : media.shot {
+            width: 100%,
+            height: 136px,
+
+            art {
+              far {
+                fill[0].color: rgb(41.9608%, 42.3529%, 42.7451%)
+              }
+
+              sky {
+                fill[0].linear-gradient.stops[1].color: rgb(71.3726%, 71.7647%, 72.1569%),
+                fill[0].linear-gradient.stops[0].color: rgb(54.902%, 55.2941%, 55.6863%)
+              }
+
+              subject {
+                left: 55%,
+                top: 56%,
+                width: 26%,
+                height: 30%
+              }
+            }
+          }
+        }
+
+        sounds = frame {
+          layout: {stack: {item-gap: 8px}},
+          children: [soundOne, soundTwo],
+
+          soundOne = frame : media.soundFile {
+            left: 0px,
+            top: 0px,
+            width: 100%
+          }
+
+          soundTwo = frame : media.soundFile {
+            left: 0px,
+            top: 0px,
+            width: 100%,
+
+            soundName {
+              contents: "boulder_scrape_rain.wav"
+            }
+
+            soundLength {
+              contents: "0:04"
+            }
+          }
+        }
+      }
+
+      codeSection = frame {
+        height: 44px,
+        layout: {stack: {align-items: .center, item-gap: 10px}},
+        border: {color: colors.color.line, sides: [.top, .bottom]},
+        children: [codeChevron, codeGlyph, codeLabel, codePath],
+
+        codeChevron = asset {
+          width: 14px,
+          height: 14px,
+          fill: colors.color.ink-faint,
+          contents: chevronRightIcon
+        }
+
+        codeGlyph = asset {
+          width: 16px,
+          height: 16px,
+          fill: colors.color.ink-muted,
+          contents: codeIcon
+        }
+
+        codeLabel = text {
+          fill: colors.color.ink-soft,
+          contents: "Code",
+          font-size: 13.5,
+          font-family: typeface.font.sans
+        }
+
+        codePath = text {
+          width: 100%,
+          fill: colors.color.ink-faint,
+          contents: "world/rocks/granite_boulder.ts, 48 lines",
+          font-size: 12,
+          font-family: typeface.font.mono,
+          align: .right
+        }
+      }
+
+      notesSection = frame {
+        layout: {
+          stack: {direction: .column, align-items: .stretch, item-gap: 10px}
+        },
+        children: [notesLabel, notesField],
+
+        notesLabel = text {
+          fill: colors.color.ink-faint,
+          contents: "Notes",
+          font-size: 12,
+          font-family: typeface.font.sans
+        }
+
+        notesField = frame {
+          min-height: 120px,
+          layout: {
+            stack: {direction: .column, align-items: .stretch, item-gap: 10px}
+          },
+          fill: colors.color.surface,
+          border: colors.color.line,
+          corner-radius: 10px,
+          padding: [14px, 16px],
+          children: [noteOne, noteTwo],
+
+          noteOne = text {
+            width: 100%,
+            fill: colors.color.ink,
+            contents: "Keep these darker than the path stones. From a distance the player should see the route first and the boulders second.",
+            font-size: 14,
+            font-family: typeface.font.sans,
+            line-height: 1.55
+          }
+
+          noteTwo = text {
+            width: 100%,
+            fill: colors.color.ink,
+            contents: "Ask Jonas whether the moss can follow the weather.",
+            font-size: 14,
+            font-family: typeface.font.sans,
+            line-height: 1.55
+          }
+        }
+      }
+    }
+  }
+
+  propsHead = frame {
+    layout: {stack: {}},
+    padding: [0px, 0px, 10px],
+    children: main.page.propsSection.propsLabel
+  }
+}
