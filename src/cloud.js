@@ -104,6 +104,67 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
     return { kinds, models, assets, requests, proposals, docs };
   }
 
+  // Boards. An item keeps its place in columns and everything else (text,
+  // points, src, url...) in data. Media sit at <project>/boards/<board>/<name>.
+  const ITEM_COLS = ['id', 'type', 'x', 'y', 'w', 'h'];
+  const toItem = (r) => ({ ...r.data, id: r.id, type: r.type, x: r.x, y: r.y, ...(r.w != null ? { w: r.w } : {}), ...(r.h != null ? { h: r.h } : {}) });
+  function toRow(project, board, it, z) {
+    const data = {};
+    for (const [k, v] of Object.entries(it)) if (!ITEM_COLS.includes(k)) data[k] = v;
+    return { id: it.id, board, project, type: it.type, x: it.x || 0, y: it.y || 0, w: it.w ?? null, h: it.h ?? null, z, data };
+  }
+  const by_ = (k) => (a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0);
+
+  function boardList(rows) {
+    const n = new Map();
+    for (const i of rows.board_items) n.set(i.board, (n.get(i.board) || 0) + 1);
+    return [...rows.boards].sort(by_('updated_at')).reverse().map((b) => ({ id: b.id, name: b.name, items: n.get(b.id) || 0, updated: b.updated_at }));
+  }
+
+  function boardGet(rows, id) {
+    const b = rows.boards.find((x) => x.id === id);
+    if (!b) throw new Error(`No board ${id}`);
+    const items = rows.board_items.filter((i) => i.board === id).sort(by_('z')).map(toItem);
+    return { id, name: b.name, view: b.view, items, project: b.project };
+  }
+
+  async function boardCreate(project, name) {
+    return must(await db.from('boards').insert({ project, name }).select().single());
+  }
+
+  // Writes only what changed since the rows we hold. Returns the rows written
+  // and the ids removed, for the cache.
+  async function boardSave(project, rows, id, board) {
+    const b = rows.boards.find((x) => x.id === id);
+    const out = { board: null, items: [], gone: [] };
+    if (!b || b.name !== board.name || JSON.stringify(b.view) !== JSON.stringify(board.view)) {
+      out.board = must(await db.from('boards').update({ name: board.name, view: board.view }).eq('id', id).select().single());
+    }
+    const had = new Map(rows.board_items.filter((i) => i.board === id).map((i) => [i.id, i]));
+    const want = board.items.map((it, z) => toRow(project, id, it, z));
+    const same = (a, r) => a && a.type === r.type && a.x === r.x && a.y === r.y && (a.w ?? null) === r.w && (a.h ?? null) === r.h && a.z === r.z && JSON.stringify(a.data) === JSON.stringify(r.data);
+    const changed = want.filter((r) => !same(had.get(r.id), r));
+    if (changed.length) out.items = must(await db.from('board_items').upsert(changed).select());
+    const keepIds = new Set(want.map((r) => r.id));
+    out.gone = [...had.keys()].filter((k) => !keepIds.has(k));
+    if (out.gone.length) must(await db.from('board_items').delete().in('id', out.gone));
+    return out;
+  }
+
+  async function boardUpload(project, id, name, bytes, contentType) {
+    const safe = name.replace(/[^\w.() -]+/g, '_');
+    const dir = `${project}/boards/${id}`;
+    let p = `${dir}/${safe}`;
+    let { error } = await db.storage.from(BUCKET).upload(p, bytes, { contentType, upsert: false });
+    if (error && /exists|Duplicate/i.test(error.message)) {
+      const dot = safe.lastIndexOf('.');
+      p = `${dir}/${dot > 0 ? safe.slice(0, dot) : safe}-${Date.now()}${dot > 0 ? safe.slice(dot) : ''}`;
+      ({ error } = await db.storage.from(BUCKET).upload(p, bytes, { contentType, upsert: false }));
+    }
+    if (error) throw new Error(error.message);
+    return p.split('/').pop();
+  }
+
   // A model's published source lines (for the Code section without the game repo).
   const code = (rows, id) => rows.models.find((m) => m.id === id)?.code || null;
 
@@ -175,7 +236,7 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
     channel.subscribe();
   }
 
-  return { db, me, signIn, signOut, shape, code, decide, attach, note, resolve, detach, download, watch };
+  return { db, me, signIn, signOut, shape, code, decide, attach, note, resolve, detach, download, watch, boardList, boardGet, boardCreate, boardSave, boardUpload };
 }
 
 module.exports = { connect };

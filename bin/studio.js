@@ -6,7 +6,6 @@ const path = require('path');
 const { build, KINDS, ASSETS } = require('../src/catalog');
 const store = require('../src/store');
 const { agent } = require('../src/agent');
-const boards = require('../src/boards');
 const { config } = require('../src/config');
 
 const HELP = `studio: game models, their props, links and assets
@@ -35,7 +34,7 @@ const HELP = `studio: game models, their props, links and assets
 
   The director's boards (images, video, sound, notes and sketches pasted freely):
   studio boards                        list boards
-  studio board <id>                    one board's items, with file paths
+  studio board <id>                    one board's items, with their paths in the studio bucket
 
   Ids look like kind:key, e.g. card:quiet_feet, plant:oak, number:world.rain.
   Add --json to any command for machine-readable output.`;
@@ -143,14 +142,12 @@ async function main(argv) {
       return out(ps, (d) => (d.length ? d.map(propLine).join('\n') : 'No proposals.'));
     }
     case 'boards': {
-      const bs = boards.list(cfg.libraryDir);
+      const bs = await (await agent(project)).boards();
       return out(bs, (d) => (d.length ? d.map((b) => `${b.id.padEnd(20)} ${String(b.items).padStart(3)} items  ${b.name}`).join('\n') : 'No boards.'));
     }
     case 'board': {
-      const b = boards.get(cfg.libraryDir, pos[1]);
-      const dir = boards.dir(cfg.libraryDir, pos[1]);
-      const items = b.items.map((i) => ({ ...i, ...(i.src ? { path: path.join(dir, i.src) } : {}), ...(i.points ? { points: i.points.length } : {}) }));
-      return out({ ...b, items }, (d) => [`${d.name}  (${d.id})`, ...d.items.map((i) => `  ${i.type.padEnd(6)} ${i.type === 'note' ? '“' + i.text + '”' : i.path || `${i.points} points`}`)].join('\n'));
+      const b = await (await agent(project)).board(pos[1]);
+      return out(b, (d) => [`${d.name}  (${d.id})`, ...d.items.map((i) => `  ${i.type.padEnd(6)} ${i.type === 'note' ? '“' + i.text + '”' : i.path || `${i.points} points`}`)].join('\n'));
     }
     default:
       console.log(HELP);

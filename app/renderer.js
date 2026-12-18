@@ -31,6 +31,7 @@ async function load() {
   if (cat.signedOut) return signInPage();
   if (cat.noProject) return gate(h('p', {}, `Signed in as ${cat.me.email}, but you are not in any project yet.`), h('button', { class: 'b', onclick: () => window.studio.refresh().then(load) }, 'Check again'), ' ', h('button', { class: 'b', onclick: signOut }, 'Sign out'));
   document.body.classList.remove('gated');
+  if (!S.cat) loadBoards();
   S.cat = cat;
   if (!S.cat.kinds.some((k) => k.key === S.kind)) S.kind = S.cat.kinds[0]?.key || null;
   if (!S.id || !model(S.id)) S.id = S.cat.models.find((m) => m.kind === S.kind)?.id || null;
@@ -81,7 +82,11 @@ function render() {
 }
 
 async function loadBoards() {
-  S.boards = await window.studio.boards();
+  try {
+    S.boards = await window.studio.boards();
+  } catch {
+    S.boards = []; // signed out, or offline: the rail just shows none
+  }
   boardsRail();
 }
 
@@ -411,4 +416,3 @@ window.studio.onChange(load);
 // A page waiting on someone else (no project yet, an error) looks again when the window comes back.
 window.addEventListener('focus', () => { if (document.body.classList.contains('gated') && !document.querySelector('#gate form')) load(); });
 load();
-loadBoards();

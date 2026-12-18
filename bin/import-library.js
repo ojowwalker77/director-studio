@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // One-time move of the local library/ folder up to Supabase: the files
 // attached to models, every request in requests.json and every proposal in
-// proposals.json. Boards move in a later step.
+// proposals.json, and the boards in library/boards/.
 //
 // It acts as you, through the session Studio saved when you signed in, so it
 // needs no secret key. Safe to run twice: files and requests already there
@@ -133,11 +133,42 @@ const type = (f) => TYPES[path.extname(f).toLowerCase()] || 'application/octet-s
       sql.push(`insert into public.verdicts (project, proposal, round, status, note, by_name, at) values (${q(project)}, ${n}, ${v.round || p.rounds.length}, ${q(v.status)}, ${q(v.note || '')}, ${q(by)}, ${q(v.at)});`);
     }
   }
+  // Boards: library/boards/<slug>/board.json and its media. A board whose name
+  // is already in the project is skipped, so running twice changes nothing.
+  const boardsDir = path.join(lib, 'boards');
+  const haveBoards = new Set(must(await db.from('boards').select('name').eq('project', project)).map((b) => b.name));
+  let nBoards = 0;
+  for (const slugDir of fs.existsSync(boardsDir) ? fs.readdirSync(boardsDir) : []) {
+    const f = path.join(boardsDir, slugDir, 'board.json');
+    if (!fs.existsSync(f)) continue;
+    const b = JSON.parse(fs.readFileSync(f, 'utf8'));
+    if (haveBoards.has(b.name)) { console.log(`board "${b.name}" already there`); continue; }
+    nBoards++;
+    console.log(`board "${b.name}" (${b.items.length} items)`);
+    if (dry) continue;
+    const row = must(await db.from('boards').insert({ project, name: b.name, view: b.view || { x: 0, y: 0, zoom: 1 } }).select().single());
+    const sent = new Set();
+    const items = [];
+    for (const [z, it] of b.items.entries()) {
+      if (it.src && !sent.has(it.src)) {
+        const src = path.join(boardsDir, slugDir, it.src);
+        if (fs.existsSync(src)) {
+          const up = await db.storage.from('studio').upload(`${project}/boards/${row.id}/${it.src}`, fs.readFileSync(src), { upsert: true, contentType: type(it.src) });
+          if (up.error) throw new Error(up.error.message);
+        }
+        sent.add(it.src);
+      }
+      const { id, type: t, x, y, w, h, ...data } = it;
+      items.push({ board: row.id, project, type: t, x: x || 0, y: y || 0, w: w ?? null, h: h ?? null, z, data });
+    }
+    for (let i = 0; i < items.length; i += 200) must(await db.from('board_items').insert(items.slice(i, i + 200)));
+  }
+
   if (sql.length) {
     const out = opt('sql') || path.join(os.tmpdir(), `studio-proposals-${project}.sql`);
     fs.writeFileSync(out, `begin;\n${sql.join('\n')}\ncommit;\n`);
     console.log(`Proposal rows written to ${out}`);
   }
-  console.log(`${dry ? 'Would move' : 'Moved'} ${nFiles} files, ${nReq} requests and ${nProp} proposals to ${project}.`);
+  console.log(`${dry ? 'Would move' : 'Moved'} ${nFiles} files, ${nReq} requests, ${nProp} proposals and ${nBoards} boards to ${project}.`);
   process.exit(0);
 })().catch((e) => { console.error(e.message); process.exit(1); });

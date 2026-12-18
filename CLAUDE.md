@@ -23,7 +23,7 @@ SQL (`requests`, `files`, `models` tables; every query names its project).
 After a PR that changes a game model merges, publish the models again:
 `node bin/publish-models.js --project godbox --title Godbox`, then run the SQL it
 prints (MCP `execute_sql`, or `npx supabase db query --linked -f <file>` in a
-linked checkout). Boards still live in `library/` for now.
+linked checkout).
 
 ## Research docs
 
@@ -53,8 +53,8 @@ judges it by eye before it counts:
 ## Boards
 
 The director thinks on boards: pasted images, clips, sounds, notes and sketches.
-`node bin/studio.js boards` and `node bin/studio.js board <id> --json` read them
-(each item has its type, position, text or file path). Read a board when a
+`node bin/studio.js boards --project godbox` and `node bin/studio.js board <id> --project godbox --json` read them
+(each item has its type, position, text, or its path in the `studio` bucket). Read a board when a
 request or note points to it. Don't write to boards; they are the director's.
 
 Rules:
