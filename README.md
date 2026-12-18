@@ -54,12 +54,20 @@ for changes with a note (the agent sends a new round), or reject. Approving puts
 the first screenshot on the model as its approved look and opens a request to
 ship the change.
 
+## Boards
+
+Free space next to the catalog: paste or drop images, video files and sounds,
+double-click to write, P to draw, drag the background to pan, pinch to zoom, ⌫
+to remove, ⌘Z to undo. Agents read boards with `studio boards` and
+`studio board <id> --json`.
+
 ## Where things live
 
     library/<kind>/<key>/    files attached to a model
     library/requests.json    every request, open or done
     library/proposals/       proposed media, by proposal and round
     library/proposals.json   every proposal and its verdicts
+    library/boards/<id>/     a board: board.json plus its media
 
 `has_image`, `has_sound`, `has_model` and `has_doc` are worked out from the files
 in a model's folder.

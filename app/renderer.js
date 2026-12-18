@@ -1,7 +1,7 @@
 // The window: kinds on the left, models in the middle, one model on the right.
 
 const SLOTS = ['image', 'sound', 'model', 'doc'];
-const S = { cat: null, kind: 'card', id: null, q: '', missing: null, review: false };
+const S = { boards: [], board: null, cat: null, kind: 'card', id: null, q: '', missing: null, review: false };
 const pending = (m) => m.proposals.filter((p) => p.status === 'pending');
 
 function h(tag, attrs, ...kids) {
@@ -33,14 +33,41 @@ function render() {
   detail();
 }
 
+async function loadBoards() {
+  S.boards = await window.studio.boards();
+  boardsRail();
+}
+
+function boardsRail() {
+  const box = $('#boards');
+  box.replaceChildren(h('div', { class: 'group' }, 'Boards'),
+    ...S.boards.map((b) => h('button', { class: 'kind' + (S.board === b.id ? ' on' : ''), onclick: () => showBoard(b.id) }, h('span', {}, b.name), h('span', { class: 'n' }, b.items || ''))),
+    h('button', { class: 'kind newb', onclick: async () => { const b = await window.studio.newBoard('Board ' + (S.boards.length + 1)); await loadBoards(); showBoard(b.id); } }, h('span', {}, '+ New board')));
+}
+
+function showBoard(id) {
+  S.board = id;
+  document.body.classList.add('boarding');
+  openBoard(id);
+  rail();
+}
+
+function leaveBoard() {
+  if (!S.board) return;
+  S.board = null;
+  document.body.classList.remove('boarding');
+  loadBoards();
+}
+
 function rail() {
+  boardsRail();
   const box = $('#kinds');
   box.replaceChildren();
   let group = null;
   for (const k of S.cat.kinds) {
     if (k.group !== group) box.append(h('div', { class: 'group' }, (group = k.group)));
     const n = S.cat.models.filter((m) => m.kind === k.key).length;
-    box.append(h('button', { class: 'kind' + (k.key === S.kind && !S.q && !S.review ? ' on' : ''), onclick: () => { S.review = false; pickKind(k.key); } }, h('span', {}, k.label), h('span', { class: 'n' }, n)));
+    box.append(h('button', { class: 'kind' + (k.key === S.kind && !S.q && !S.review && !S.board ? ' on' : ''), onclick: () => { S.review = false; leaveBoard(); pickKind(k.key); } }, h('span', {}, k.label), h('span', { class: 'n' }, n)));
   }
 
   const cov = $('#cover');
@@ -48,14 +75,14 @@ function rail() {
   const total = S.cat.models.length;
   for (const s of SLOTS) {
     const n = S.cat.models.filter((m) => m.props[`has_${s}`]).length;
-    cov.append(h('button', { class: 'cov' + (S.missing === s ? ' on' : ''), title: `Show models without a ${s}`, onclick: () => { S.missing = S.missing === s ? null : s; list(); rail(); } },
+    cov.append(h('button', { class: 'cov' + (S.missing === s ? ' on' : ''), title: `Show models without a ${s}`, onclick: () => { leaveBoard(); S.missing = S.missing === s ? null : s; list(); rail(); } },
       h('span', {}, s), h('span', { class: 'bar' }, h('i', { style: `width:${total ? (100 * n) / total : 0}%` })), h('span', { class: 'n' }, `${n}/${total}`)));
   }
 
   const waiting = S.cat.proposals.filter((p) => p.status === 'pending').length;
   const open = S.cat.requests.filter((r) => r.status === 'open').length;
   $('#todo').replaceChildren(
-    h('button', { class: 'cov review' + (S.review ? ' on' : ''), disabled: !waiting && !S.review, onclick: () => { S.review = !S.review; const first = visible()[0]; if (first) S.id = first.id; render(); } },
+    h('button', { class: 'cov review' + (S.review ? ' on' : ''), disabled: !waiting && !S.review, onclick: () => { leaveBoard(); S.review = !S.review; const first = visible()[0]; if (first) S.id = first.id; render(); } },
       waiting ? [h('b', {}, waiting), waiting === 1 ? ' proposal to review' : ' proposals to review'] : h('span', { class: 'no' }, 'No proposals waiting')),
 open ? h('span', {}, h('b', {}, open), open === 1 ? ' request open for agents' : ' requests open for agents') : h('span', { class: 'no' }, 'No open requests'));
 
@@ -253,6 +280,7 @@ function asks(m) {
 
 $('#q').addEventListener('input', (e) => { S.q = e.target.value; rail(); list(); });
 document.addEventListener('keydown', (e) => {
+  if (S.board) return;
   if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); $('#q').focus(); $('#q').select(); }
   if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -265,3 +293,4 @@ document.addEventListener('keydown', (e) => {
 });
 window.studio.onChange(load);
 load();
+loadBoards();

@@ -31,6 +31,13 @@ judges it by eye before it counts:
 4. Never merge a look change before it is approved. Only the director approves,
    in the app; there is no CLI command for it.
 
+## Boards
+
+The director thinks on boards: pasted images, clips, sounds, notes and sketches.
+`node bin/studio.js boards` and `node bin/studio.js board <id> --json` read them
+(each item has its type, position, text or file path). Read a board when a
+request or note points to it. Don't write to boards; they are the director's.
+
 Rules:
 - Never edit `library/requests.json` by hand; use the CLI.
 - Files under `library/` belong to the director. Copy them into a game repo;

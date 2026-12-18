@@ -146,3 +146,30 @@ test('cli: propose, revise and status', () => {
   assert.equal(cli('status', p.id)[0].status, 'pending');
   assert.throws(() => execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), 'propose', 'rock:nope', shot], { env, stdio: 'pipe' }));
 });
+
+test('boards: create, add pasted and dropped media, save, read from the CLI', () => {
+  const boards = require('../src/boards');
+  const { tmp, cfg } = repos();
+  const b = boards.create(cfg.libraryDir, 'Mood: autumn');
+  assert.equal(b.id, 'mood-autumn');
+  const wav = path.join(tmp, 'wind.wav');
+  fs.writeFileSync(wav, 'RIFF');
+  const a = boards.addFile(cfg.libraryDir, b.id, wav);
+  assert.deepEqual(a, { src: 'wind.wav', type: 'audio' });
+  const img = boards.addBytes(cfg.libraryDir, b.id, 'pasted.png', [1, 2, 3]);
+  assert.equal(boards.addBytes(cfg.libraryDir, b.id, 'pasted.png', [4]).src, 'pasted-2.png');
+  assert.throws(() => boards.addFile(cfg.libraryDir, b.id, path.join(FX, 'rock.rs')), /Boards take/);
+  b.items = [
+    { id: 'a', type: 'audio', src: a.src, x: 0, y: 0, w: 300, h: 64 },
+    { id: 'b', type: 'image', src: img.src, x: 10, y: 10, w: 200, h: 100 },
+    { id: 'c', type: 'note', text: 'less green', x: 0, y: 0, w: 200, h: 40 },
+    { id: 'd', type: 'stroke', points: [[0, 0], [5, 5]], width: 2 },
+  ];
+  boards.save(cfg.libraryDir, b.id, b);
+  const env = { ...process.env, STUDIO_CARD_GAME: cfg.cardGameDir, STUDIO_WORLD_ENGINE: cfg.worldEngineDir, STUDIO_LIBRARY: cfg.libraryDir };
+  const cli = (...x) => JSON.parse(execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), ...x, '--json'], { env }).toString());
+  assert.equal(cli('boards')[0].items, 4);
+  const got = cli('board', 'mood-autumn');
+  assert.ok(fs.existsSync(got.items[1].path));
+  assert.equal(got.items[2].text, 'less green');
+});
