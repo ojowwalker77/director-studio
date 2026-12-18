@@ -1,6 +1,6 @@
 /* Mirrors the Claude desktop app: a grey sidebar, a white page, soft rounded
-   rows and a rounded composer. Neutral greys; the one warm colour is the send
-   button, so nothing pulls the eye away from the game's own pictures. */
+   rows. Neutral greys, so nothing pulls the eye away from the game's own
+   pictures. A notebook, not a chat: no composer, no send button. */
 :root {
   color-scheme: light dark;
   --paper: #ffffff;        /* the page */
@@ -19,7 +19,6 @@
   --sel: #cfe0fb;
   --btn-ink: #191919;
   --btn-text: #ffffff;
-  --send: #b96747;
   --link: #2b56a6;
   --chip-bg: #fdf6e8;
   --chip-ink: #825b1d;
@@ -208,24 +207,15 @@ h2 { font: 600 13px var(--sans); color: var(--ink); margin: 40px 0 12px; }
 .asks .how { display: block; color: var(--muted); font-size: 12.5px; }
 .asks button { border: 0; background: none; color: var(--muted); padding: 0; font-size: 12px; }
 .asks button:hover { color: var(--ink); }
-.ask {
-  display: flex; align-items: flex-end; gap: 8px; margin-top: 12px; padding: 10px 10px 10px 16px;
-  border: 1px solid var(--rule-2); border-radius: 18px; background: var(--paper); box-shadow: var(--shadow);
-  transition: border-color .12s;
-}
-@media (prefers-color-scheme: dark) { .ask { background: #303030; border-color: #3a3a3a; } }
-.ask:focus-within { border-color: var(--muted); }
+.ask { margin-top: 10px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .ask textarea {
-  flex: 1; resize: none; min-height: 24px; height: 24px; padding: 2px 0; border: 0; background: none; outline: none;
-  font: 15px/1.45 var(--sans); field-sizing: content; max-height: 160px;
+  width: 100%; resize: none; min-height: 38px; padding: 8px 12px; border: 1px solid var(--rule-2); border-radius: 8px;
+  background: var(--paper); outline: none; font: 14px/1.45 var(--sans); field-sizing: content; max-height: 200px;
 }
 .ask textarea::placeholder { color: var(--muted); }
-.send {
-  flex: none; width: 30px; height: 30px; border: 0; border-radius: 9px; background: var(--send); opacity: .45;
-  display: grid; place-items: center; transition: opacity .12s;
-}
-.ask.has .send { opacity: 1; }
-.send i { width: 14px; height: 14px; background: no-repeat center / 14px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 13V3M3.5 7.5L8 3l4.5 4.5'/%3E%3C/svg%3E"); }
+.ask textarea:focus { border-color: var(--muted); }
+.ask .add-note { display: none; }
+.ask.has .add-note { display: block; }
 
 /* Code: folded away at the foot of a model. Observing comes first. */
 .code { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--rule); }
