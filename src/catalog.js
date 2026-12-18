@@ -183,16 +183,17 @@ function worldEngine(root, errors) {
   }
   });
 
-  // Sound rules: one model per rule in we-sound's RULES table. A rule is judged as a whole,
-  // by its renders across the grounds the world grows; raw sound grains attach to it.
+  // Sounds: one model per sound in we-sound's rules (data/sounds.json). Recordings attach to it,
+  // named after the layer they play in; the rule (layers, curves, air) rides along as props.mix
+  // so Studio can mix them the way the engine will.
   part('sounds', () => {
-  const soundFile = path.join(root, 'crates/we-sound/src/rules.rs');
+  const soundFile = path.join(root, 'crates/we-sound/data/sounds.json');
   if (!fs.existsSync(soundFile)) return;
-  const src0 = read(soundFile);
-  const re = /Rule\s*\{\s*key:\s*"([^"]+)",\s*means:\s*"((?:[^"\\]|\\[\s\S])*)"/g;
-  for (const [, key, means] of src0.matchAll(re)) {
-    const text = means.replace(/\\\s*\n\s*/g, '').replace(/\s+/g, ' ').trim();
-    models.push({ id: `sound:${key}`, kind: 'sound', key, name: humanize(key), text, props: {}, links: [], source: src(soundFile) });
+  const rules = JSON.parse(read(soundFile));
+  for (const sound of rules.sounds) {
+    const props = { layers: sound.layers.map((l) => l.key).join(', '), loud_db: sound.loud_db, mix: { air: rules.air, inputs: rules.inputs, sound } };
+    const propDocs = { layers: 'Recordings named after a layer (hard-1.wav) play in it', loud_db: 'How loud it is 1 m away, dB' };
+    models.push({ id: `sound:${sound.key}`, kind: 'sound', key: sound.key, name: humanize(sound.key), text: sound.means, props, propDocs, links: [], source: src(soundFile) });
   }
   });
   return models;

@@ -477,7 +477,7 @@ function modelPage() {
   };
   const row = (k, v, tip) => h('div', { class: 'prop' }, h('span', { class: 'k', title: tip || null }, k), h('span', { class: 'v' }, v));
   const props = [
-    ...Object.entries(m.props).map(([k, v]) => row(k, typeof v === 'boolean' ? (v ? 'Yes' : 'No') : fmt(v), docs[k])),
+    ...Object.entries(m.props).filter(([, v]) => typeof v !== 'object').map(([k, v]) => row(k, typeof v === 'boolean' ? (v ? 'Yes' : 'No') : fmt(v), docs[k])),
     ...grouped(m.links, 'to').map(([rel, ids]) => row(rel, ids.map((id, i) => [i ? ', ' : '', link(id)]))),
     ...grouped(m.backlinks, 'from').map(([rel, ids]) => row(`${rel} (from)`, ids.map((id, i) => [i ? ', ' : '', link(id)]), 'Models that point here')),
   ];
@@ -498,6 +498,7 @@ function modelPage() {
           h('a', { href: '#', onclick: (e) => { e.preventDefault(); go('review', { tab: 'pending', flash: waiting[waiting.length - 1].id }); } },
             splitNote(waiting[waiting.length - 1].rounds.at(-1)?.note)[0] || 'See it'))),
       props.length > 0 && h('div', { class: 'section' }, h('div', { class: 'label' }, 'Properties'), props),
+      m.props.mix && mixSection(m),
       filesSection(m),
       m.source && codeSection(m),
       notesSection(m),
@@ -508,8 +509,9 @@ function modelPage() {
 function filesSection(m) {
   const remove = (a) => () => { if (confirm(`Remove ${a.name} from ${m.name}?`)) window.studio.detach(m.id, a.name).then(load); };
   const pics = m.assets.filter((a) => a.kind === 'image' || isVideo(a.name));
-  const sounds = m.assets.filter((a) => a.kind === 'sound');
-  const others = m.assets.filter((a) => !pics.includes(a) && !sounds.includes(a));
+  // A sound's recordings that belong to a layer show in its Mix instead.
+  const sounds = m.assets.filter((a) => a.kind === 'sound' && !(m.props.mix && layerOf(m, a.name)));
+  const others = m.assets.filter((a) => !pics.includes(a) && a.kind !== 'sound');
   const images = pics.filter((a) => a.kind === 'image');
   const el = h('div', { class: 'files' },
     h('div', { class: 'section-head' }, h('span', { class: 'label' }, 'Pictures and sounds'),
@@ -520,7 +522,7 @@ function filesSection(m) {
     }))),
     sounds.length > 0 && h('div', { class: 'sounds' }, sounds.map((a) => soundRow(a, remove(a)))),
     others.length > 0 && h('div', { class: 'sounds' }, others.map((a) => fileRow(a, remove(a)))),
-    !m.assets.length && h('div', { class: 'empty' }, 'Nothing attached. Drop a picture, a clip or a sound here.'));
+    !(pics.length + sounds.length + others.length) && h('div', { class: 'empty' }, 'Nothing attached. Drop a picture, a clip or a sound here.'));
   el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('over'); });
   el.addEventListener('dragleave', (e) => { if (!el.contains(e.relatedTarget)) el.classList.remove('over'); });
   el.addEventListener('drop', async (e) => {
