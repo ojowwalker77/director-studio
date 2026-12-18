@@ -133,3 +133,18 @@ async function playMix(m, r) {
     }
   }
 }
+
+// The Sound place: every sound the game mixes, one tab each, with its Mix and recordings.
+function soundScreen() {
+  const all = S.cat.models.filter((m) => m.kind === 'sound' && m.props.mix);
+  const m = all.find((x) => x.id === S.sound) || all[0];
+  const tab = (x) => h('button', { class: 'tab' + (x === m ? ' on' : ''), onclick: () => { S.sound = x.id; render(); } }, x.name);
+  return [
+    topbar(h('div', { class: 'crumbs' }, h('span', { class: 'here' }, 'Sound'))),
+    h('div', { class: 'scroll' }, h('div', { class: 'page narrow' },
+      h('div', { class: 'page-head' }, h('h1', {}, 'Sound'),
+        h('p', {}, 'The game plays your recordings, mixed by what the world is doing. Drop recordings on a layer below.')),
+      all.length > 0 && h('div', { class: 'tabs' }, all.map(tab)),
+      m ? [h('p', { class: 'mix-about' }, m.text), mixSection(m), notesSection(m)] : h('div', { class: 'blank' }, 'No sounds yet.'))),
+  ];
+}
