@@ -332,6 +332,11 @@ function wire() {
   el.addEventListener('pointercancel', end);
 
   el.addEventListener('dblclick', (e) => {
+    const pic = e.target.closest('.it.image');
+    if (pic) {
+      const pics = B.board.items.filter((i) => i.type === 'image').map((i) => ({ url: B.base + encodeURIComponent(i.src), name: i.src, id: i.id }));
+      return viewPictures(pics, Math.max(0, pics.findIndex((p) => p.id === pic.dataset.id)));
+    }
     if (e.target.closest('.it, .btools')) return;
     const p = toBoard(e.clientX, e.clientY);
     addNote(p.x, p.y - 12);

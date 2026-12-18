@@ -206,7 +206,7 @@ function asset(m, a) {
   const tools = h('div', { class: 'fn' }, h('span', { title: a.name }, a.name),
     h('button', { onclick: () => window.studio.open(a.file) }, 'open'),
     h('button', { onclick: () => { if (confirm(`Remove ${a.name} from ${m.name}?`)) window.studio.detach(m.id, a.name).then(load); } }, 'remove'));
-  if (a.kind === 'image') return h('div', { class: 'asset' }, h('img', { src: a.url, alt: '', ondblclick: () => window.studio.open(a.file) }), tools);
+  if (a.kind === 'image') return h('div', { class: 'asset' }, h('img', { src: a.url, alt: '', class: 'zoomable', onclick: () => viewPictures([a]) }), tools);
   if (a.kind === 'sound') return h('div', { class: 'asset' }, h('audio', { src: a.url, controls: true, preload: 'metadata' }), tools);
   if (a.kind === 'doc' && /\.(md|txt)$/i.test(a.name)) {
     const pre = h('pre', {});
@@ -218,8 +218,9 @@ function asset(m, a) {
 
 const isVideo = (n) => /\.(mp4|mov|webm|m4v)$/i.test(n);
 
-function media(f) {
-  if (f.kind === 'image') return h('img', { src: f.url, alt: '', title: `${f.name} (double-click to open)`, ondblclick: () => window.studio.open(f.file) });
+function media(f, i, all) {
+  const pics = all.filter((x) => x.kind === 'image');
+  if (f.kind === 'image') return h('img', { src: f.url, alt: '', title: f.name, class: 'zoomable', onclick: () => viewPictures(pics, pics.indexOf(f)) });
   if (isVideo(f.name)) return h('video', { src: f.url, controls: true, loop: true, muted: true, preload: 'metadata' });
   if (f.kind === 'sound') return h('div', { class: 'aud' }, h('audio', { src: f.url, controls: true, preload: 'metadata' }), h('span', {}, f.name));
   return h('button', { class: 'fileb', onclick: () => window.studio.open(f.file) }, f.name);
