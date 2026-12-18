@@ -97,7 +97,11 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
       })),
       verdicts: verdicts.filter((v) => v.proposal === p.number).map((v) => ({ status: v.status, note: v.note, round: v.round, at: v.at, by: v.by_name })),
     }));
-    return { kinds, models, assets, requests, proposals };
+    const docs = [...(rows.docs || [])].sort(by('title')).map((d) => ({
+      id: d.id, slug: d.slug, title: d.title, shelf: d.shelf || 'Other', kind: d.kind, date: d.date, summary: d.summary,
+      tags: d.tags || [], source: d.source_url, body: d.body, updated: d.updated_at,
+    }));
+    return { kinds, models, assets, requests, proposals, docs };
   }
 
   // A model's published source lines (for the Code section without the game repo).

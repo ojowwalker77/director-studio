@@ -69,8 +69,9 @@ async function catalog() {
   if (!who_.project) return { me: who_, noProject: true };
   const id = who_.project.id;
   await ensureSynced(id);
-  const { kinds, models, assets, requests, proposals } = cloud.shape(cache.rows(id));
+  const { kinds, models, assets, requests, proposals, docs } = cloud.shape(cache.rows(id));
   const c = decorate({ kinds, models, libraryDir: cfg.libraryDir, assets, requests, proposals });
+  c.docs = docs;
   c.me = who_;
   c.paths = cfg;
   return c;

@@ -19,10 +19,12 @@ const TABLES = {
   proposals: (r) => String(r.number),
   proposal_rounds: (r) => `${r.proposal}:${r.round}`,
   verdicts: (r) => String(r.id),
+  docs: (r) => r.id,
 };
 
 // Look back a little past the last sync, so a clock that runs a bit off on
 // either side can't make us miss a change. Rows seen twice just overwrite.
+const SHAPE = Object.keys(TABLES).join(',');
 const OVERLAP_MS = 2 * 60 * 1000;
 const PAGE = 1000;
 
@@ -40,7 +42,10 @@ function createCache({ db, dir }) {
     } catch {
       // No copy yet: the first sync fetches everything.
     }
-    const state = { syncedAt: saved?.syncedAt || null, rows: {} };
+    // A copy made before a table was added has none of that table's old rows:
+    // fetch everything again rather than only what changed.
+    const same = saved?.tables === SHAPE;
+    const state = { syncedAt: (same && saved?.syncedAt) || null, rows: {} };
     for (const t of Object.keys(TABLES)) state.rows[t] = new Map((saved?.rows?.[t] || []).map((r) => [TABLES[t](r), r]));
     projects.set(project, state);
     return state;
@@ -54,7 +59,7 @@ function createCache({ db, dir }) {
       for (const t of Object.keys(TABLES)) rows[t] = [...s.rows[t].values()];
       fs.mkdirSync(dir, { recursive: true });
       const tmp = `${file(project)}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ syncedAt: s.syncedAt, rows }));
+      fs.writeFileSync(tmp, JSON.stringify({ tables: SHAPE, syncedAt: s.syncedAt, rows }));
       fs.renameSync(tmp, file(project));
     }, 500));
   }

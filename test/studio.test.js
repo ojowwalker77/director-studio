@@ -219,7 +219,7 @@ test('cache: first sync takes everything, later ones only changes and tombstones
   const data = {
     kinds: [{ project: 'g', key: 'rock', updated_at: '2026-01-01T00:00:00Z' }],
     models: [{ project: 'g', id: 'rock:a', updated_at: '2026-01-01T00:00:00Z' }, { project: 'g', id: 'rock:b', updated_at: '2026-01-01T00:00:00Z' }],
-    files: [], requests: [], proposals: [], proposal_rounds: [], verdicts: [], tombstones: [],
+    files: [], requests: [], proposals: [], proposal_rounds: [], verdicts: [], docs: [], tombstones: [],
   };
   const asked = [];
   const db = {
@@ -261,4 +261,10 @@ test('cache: first sync takes everything, later ones only changes and tombstones
   const again = createCache({ db, dir });
   assert.equal(again.hasCopy('g'), true);
   assert.deepEqual(again.rows('g').models.map((m) => m.id).sort(), ['rock:a', 'rock:c']);
+  // A copy saved before a table existed starts over with a full sync.
+  const f = path.join(dir, 'g.json');
+  const saved = JSON.parse(fs.readFileSync(f, 'utf8'));
+  saved.tables = 'kinds,models';
+  fs.writeFileSync(f, JSON.stringify(saved));
+  assert.equal(createCache({ db, dir }).hasCopy('g'), false);
 });

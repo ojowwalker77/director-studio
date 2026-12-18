@@ -377,3 +377,23 @@ body.gated #gate { display: flex; position: fixed; inset: 0; align-items: center
 #sync button.link { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--rule); }
 #sync button.link:hover { color: var(--accent); }
 .gate-in .brand { padding: 0; }
+
+/* Research docs: plain reading text. */
+#research .group { padding-top: 12px; }
+.doc { font: 15px/1.65 var(--sans); color: var(--ink); margin-top: 26px; }
+.doc h2, .doc h3, .doc h4, .doc h5, .doc h6 { font: 600 15px/1.4 var(--sans); margin: 28px 0 6px; }
+.doc h2 { font-size: 17px; }
+.doc p { margin: 0 0 12px; }
+.doc ul, .doc ol { margin: 0 0 12px; padding-left: 20px; }
+.doc li { margin: 0 0 4px; }
+.doc li .sub { color: var(--ink-2); margin-top: 2px; }
+.doc a { color: inherit; text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 2px; }
+.doc blockquote { margin: 0 0 12px; padding-left: 12px; border-left: 2px solid var(--rule-2); color: var(--ink-2); }
+.doc code { font: 13px var(--mono); }
+.doc pre { font: 13px/1.5 var(--mono); white-space: pre-wrap; margin: 0 0 12px; color: var(--ink-2); }
+.doc hr { border: 0; border-top: 1px solid var(--rule); margin: 20px 0; }
+.doc table { border-collapse: collapse; margin: 0 0 12px; font-size: 14px; }
+.doc th, .doc td { text-align: left; vertical-align: top; padding: 4px 12px 4px 0; }
+.doc th { font-weight: 600; }
+.src { font: 13px var(--sans); margin-top: 8px; }
+.src a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; }
