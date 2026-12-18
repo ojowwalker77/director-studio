@@ -22,7 +22,7 @@ or the repo).
 
 After a PR that changes a game model merges, publish the models again:
 `node bin/publish-models.js --project godbox --title Godbox`, then run the SQL it
-prints with `execute_sql`. Proposals and boards still live in `library/` for now.
+prints with `execute_sql`. Boards still live in `library/` for now.
 
 ## Proposing a look
 
@@ -32,12 +32,14 @@ judges it by eye before it counts:
 
 1. Make the change on a branch or PR in the game repo. Run it and capture what it
    looks like in the game: screenshots, a short clip, or a sound recording.
-2. `node bin/studio.js propose <model> shot1.png shot2.png --slot look --change <PR link> --note "<what changed, in plain words>"`.
+2. `node bin/studio.js propose <model> shot1.png shot2.png --project godbox --slot look --change <PR link> --note "<what changed, in plain words>"`.
+   Proposals live in Supabase; the CLI needs `SUPABASE_SECRET_KEY` in the
+   environment or in `.env.local` beside package.json (on Jonatas's Mac it is there).
    Slots: look (default), sound, camera, shader, or another word for what needs the director's eye.
-3. It waits as pending. Check `node bin/studio.js status <proposal> --json`.
+3. It waits as pending. Check `node bin/studio.js status <proposal> --project godbox --json`.
    - `changes`: read the director's note, update the change, send a new round with
-     `node bin/studio.js revise <proposal> new-shot.png --note "<what you changed>"`.
-   - `approved`: a request opens in `todo`. Merge the change, then mark it done.
+     `node bin/studio.js revise <proposal> new-shot.png --project godbox --note "<what you changed>"`.
+   - `approved`: a request opens (see the open-requests query above). Merge the change, then mark it done.
    - `rejected`: stop; don't merge it.
 4. Never merge a look change before it is approved. Only the director approves,
    in the app; there is no CLI command for it.
@@ -50,7 +52,7 @@ The director thinks on boards: pasted images, clips, sounds, notes and sketches.
 request or note points to it. Don't write to boards; they are the director's.
 
 Rules:
-- Never edit `library/requests.json` by hand; use the CLI.
+- Never write `proposals.status` or `verdicts` yourself: only a director decides, in the app (`decide()`).
 - Files under `library/` belong to the director. Copy them into a game repo;
   don't move or rename them here.
 - Keep the app quiet: plain type, no dashboard chrome. It is a notebook, not a

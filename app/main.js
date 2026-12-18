@@ -7,8 +7,6 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { build, decorate, assetKind } = require('../src/catalog');
 const { connect } = require('../src/cloud');
-const store = require('../src/store');
-const proposals = require('../src/proposals');
 const boards = require('../src/boards');
 const source = require('../src/source');
 const { config } = require('../src/config');
@@ -31,19 +29,16 @@ async function who() {
   return me;
 }
 
-// Models come from Supabase; files, requests and proposals still come from the
-// local library until they move up too.
+// Everything shared comes from Supabase; the local library is only read by
+// the one-time import.
 async function catalog() {
   const me = await who();
   if (!me) return { signedOut: true };
   if (!me.project) return { me, noProject: true };
-  const [{ kinds, models }, { assets, requests }] = await Promise.all([cloud.models(me.project.id), cloud.library(me.project.id)]);
-  const c = decorate({ kinds, models, libraryDir: cfg.libraryDir, assets, requests });
+  const id = me.project.id;
+  const [{ kinds, models }, { assets, requests }, proposals] = await Promise.all([cloud.models(id), cloud.library(id), cloud.proposals(id)]);
+  const c = decorate({ kinds, models, libraryDir: cfg.libraryDir, assets, requests, proposals });
   c.me = me;
-  const url = (rel) => ({ file: path.join(cfg.libraryDir, rel), name: path.basename(rel), url: pathToFileURL(path.join(cfg.libraryDir, rel)).href });
-  for (const m of c.models) {
-    for (const p of m.proposals) for (const r of p.rounds) r.mediaInfo = r.media.map((f) => ({ ...url(f), kind: assetKind(f) }));
-  }
   c.paths = cfg;
   return c;
 }
@@ -114,7 +109,10 @@ ipcMain.handle('asset:pick', async (_e, id) => {
 ipcMain.handle('asset:detach', async (_e, id, name) => { const { project, by } = await here(); return cloud.detach(project, by, id, name); });
 ipcMain.handle('note:add', async (_e, id, text) => { const { project, by } = await here(); return cloud.note(project, by, id, String(text)); });
 ipcMain.handle('request:drop', async (_e, rid) => { const { project, by } = await here(); return cloud.resolve(project, by, Number(String(rid).replace(/\D/g, '')), { status: 'dropped' }); });
-ipcMain.handle('proposal:decide', (_e, id, status, note) => proposals.decide(cfg.libraryDir, id, status, note));
+ipcMain.handle('proposal:decide', async (_e, id, status, note) => {
+  const { project } = await here();
+  return cloud.decide(project, Number(String(id).replace(/\D/g, '')), String(status), String(note || ''));
+});
 ipcMain.handle('boards:list', () => {
   if (!boards.list(cfg.libraryDir).length) boards.create(cfg.libraryDir, 'Board');
   return boards.list(cfg.libraryDir);

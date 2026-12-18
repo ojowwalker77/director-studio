@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // One-time move of the local library/ folder up to Supabase: the files
-// attached to models and every request in requests.json. Proposals and boards
-// move in later steps.
+// attached to models, every request in requests.json and every proposal in
+// proposals.json. Boards move in a later step.
 //
 // It acts as you, through the session Studio saved when you signed in, so it
 // needs no secret key. Safe to run twice: files and requests already there
@@ -27,7 +27,13 @@ if (!project) {
 const sessionFile = opt('session') || path.join(os.homedir(), 'Library', 'Application Support', 'director-studio', 'session.json');
 const cfg = config();
 const lib = cfg.libraryDir;
-const MIME = { image: 'image/*', sound: 'audio/*', doc: 'text/plain', model: 'application/octet-stream' };
+const TYPES = {
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml',
+  '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.m4v': 'video/mp4',
+  '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.aif': 'audio/aiff', '.aiff': 'audio/aiff', '.flac': 'audio/flac',
+  '.md': 'text/markdown', '.txt': 'text/plain', '.pdf': 'application/pdf',
+};
+const type = (f) => TYPES[path.extname(f).toLowerCase()] || 'application/octet-stream';
 
 (async () => {
   const cloud = connect({ ...cfg, sessionFile });
@@ -61,7 +67,7 @@ const MIME = { image: 'image/*', sound: 'audio/*', doc: 'text/plain', model: 'ap
         nFiles++;
         console.log(`file ${rel} -> ${modelFor(kind, dir)}`);
         if (dry) continue;
-        must(await db.storage.from('studio').upload(dest, fs.readFileSync(path.join(full, name)), { contentType: MIME[slot], upsert: false }));
+        must(await db.storage.from('studio').upload(dest, fs.readFileSync(path.join(full, name)), { contentType: type(name), upsert: false }));
         const row = must(await db.from('files').insert({ project, model: modelFor(kind, dir), slot, path: dest, name, by_name: by }).select('id').single());
         fileIds.set(rel, row.id);
       }
@@ -71,20 +77,67 @@ const MIME = { image: 'image/*', sound: 'audio/*', doc: 'text/plain', model: 'ap
   // Requests keep their numbers, so r12 stays r12.
   const reqFile = path.join(lib, 'requests.json');
   const requests = fs.existsSync(reqFile) ? JSON.parse(fs.readFileSync(reqFile, 'utf8')) : [];
-  const have = new Set(must(await db.from('requests').select('number').eq('project', project)).map((r) => r.number));
+  const cloudReqs = must(await db.from('requests').select('number, model, note').eq('project', project));
+  const have = new Map(cloudReqs.map((r) => [r.number, r]));
+  const same = (a, b) => a.model === b.model && (a.note || '') === (b.note || '');
+  const reqNumber = new Map(); // local number -> cloud number
   let nReq = 0;
   for (const r of requests) {
-    const number = Number(String(r.id).replace(/\D/g, ''));
-    if (!number || have.has(number)) continue;
+    let number = Number(String(r.id).replace(/\D/g, ''));
+    if (!number) continue;
+    const there = have.get(number);
+    if (there && same(there, r)) { reqNumber.set(number, number); continue; }
+    const already = cloudReqs.find((c) => same(c, r));
+    if (already) { reqNumber.set(number, already.number); continue; }
+    const local = number;
+    if (there) number = undefined; // taken by a newer request made in the app: take the next number
     nReq++;
-    console.log(`request r${number} ${r.status} ${r.model}`);
+    console.log(`request r${local}${number ? '' : ' (new number)'} ${r.status} ${r.model}`);
     if (dry) continue;
-    must(await db.from('requests').insert({
+    const row = must(await db.from('requests').insert({
       project, number, model: r.model, slot: r.slot || 'note', file: r.file ? fileIds.get(r.file) || null : null,
       note: r.note || '', status: r.status || 'open', by_name: r.by === 'director' ? by : r.by || '',
       opened_at: r.opened || new Date().toISOString(), resolved_at: r.resolved || null, resolved_by: r.resolved_by || null, how: r.how || null,
-    }));
+    }).select('number').single());
+    reqNumber.set(local, row.number);
   }
-  console.log(`${dry ? 'Would move' : 'Moved'} ${nFiles} files and ${nReq} requests to ${project}.`);
+
+  // Proposals: media go up with your sign-in; the rows need the owner's rights
+  // (only agents and decide() write proposals), so they come out as SQL to run
+  // with `npx supabase db query --linked -f <file>` or the MCP's execute_sql.
+  const propFile = path.join(lib, 'proposals.json');
+  const props = fs.existsSync(propFile) ? JSON.parse(fs.readFileSync(propFile, 'utf8')) : [];
+  const cloudProps = new Set(must(await db.from('proposals').select('number').eq('project', project)).map((p) => p.number));
+  const q = (v) => (v == null ? 'null' : `'${String(v).replace(/'/g, "''")}'`);
+  const sql = [];
+  let nProp = 0;
+  for (const p of props) {
+    const n = Number(String(p.id).replace(/\D/g, ''));
+    if (!n || cloudProps.has(n)) continue;
+    nProp++;
+    console.log(`proposal p${n} ${p.status} ${p.model} (${p.rounds.length} rounds)`);
+    const request = p.request ? reqNumber.get(Number(String(p.request).replace(/\D/g, ''))) : null;
+    sql.push(`insert into public.proposals (project, number, model, slot, status, by_name, opened_at, request) values (${q(project)}, ${n}, ${q(p.model)}, ${q(p.slot || 'look')}, ${q(p.status)}, ${q(p.by || 'agent')}, ${q(p.opened)}, ${request || 'null'});`);
+    for (const [i, r] of p.rounds.entries()) {
+      const media = [];
+      for (const f of r.media) {
+        const dest = `${project}/proposals/p${n}/r${i + 1}/${path.basename(f)}`;
+        media.push(dest);
+        if (dry) continue;
+        const up = await db.storage.from('studio').upload(dest, fs.readFileSync(path.join(lib, f)), { upsert: true, contentType: type(f) });
+        if (up.error) throw new Error(up.error.message);
+      }
+      sql.push(`insert into public.proposal_rounds (project, proposal, round, media, note, change, at) values (${q(project)}, ${n}, ${i + 1}, array[${media.map(q).join(', ')}]::text[], ${q(r.note || '')}, ${q(r.change || '')}, ${q(r.at)});`);
+    }
+    for (const v of p.verdicts || []) {
+      sql.push(`insert into public.verdicts (project, proposal, round, status, note, by_name, at) values (${q(project)}, ${n}, ${v.round || p.rounds.length}, ${q(v.status)}, ${q(v.note || '')}, ${q(by)}, ${q(v.at)});`);
+    }
+  }
+  if (sql.length) {
+    const out = opt('sql') || path.join(os.tmpdir(), `studio-proposals-${project}.sql`);
+    fs.writeFileSync(out, `begin;\n${sql.join('\n')}\ncommit;\n`);
+    console.log(`Proposal rows written to ${out}`);
+  }
+  console.log(`${dry ? 'Would move' : 'Moved'} ${nFiles} files, ${nReq} requests and ${nProp} proposals to ${project}.`);
   process.exit(0);
 })().catch((e) => { console.error(e.message); process.exit(1); });

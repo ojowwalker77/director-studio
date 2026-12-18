@@ -85,11 +85,7 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
       db.from('requests').select('*').eq('project', project).order('number'),
     ]);
     const fileRows = must(files);
-    const urls = new Map();
-    if (fileRows.length) {
-      const signed = must(await db.storage.from(BUCKET).createSignedUrls(fileRows.map((f) => f.path), 6 * 3600));
-      for (const s of signed) if (s.signedUrl) urls.set(s.path, s.signedUrl);
-    }
+    const urls = await sign(fileRows.map((f) => f.path));
     const byFile = new Map(fileRows.map((f) => [f.id, f]));
     return {
       assets: fileRows.map((f) => ({ id: f.id, model: f.model, name: f.name, kind: f.slot, file: f.path, url: urls.get(f.path) || '', by: f.by_name })),
@@ -98,6 +94,41 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
         note: r.note, status: r.status, by: r.by_name, opened: r.opened_at, resolved: r.resolved_at, resolved_by: r.resolved_by, how: r.how,
       })),
     };
+  }
+
+  async function sign(paths) {
+    const urls = new Map();
+    const list = [...new Set(paths)];
+    if (!list.length) return urls;
+    const signed = must(await db.storage.from(BUCKET).createSignedUrls(list, 6 * 3600));
+    for (const s of signed) if (s.signedUrl) urls.set(s.path, s.signedUrl);
+    return urls;
+  }
+
+  // Proposals with their rounds and verdicts, shaped like the local ones.
+  async function proposals(project) {
+    const [ps, rs, vs] = await Promise.all([
+      db.from('proposals').select('*').eq('project', project).order('number'),
+      db.from('proposal_rounds').select('*').eq('project', project).order('round'),
+      db.from('verdicts').select('*').eq('project', project).order('at'),
+    ]);
+    const rounds = must(rs);
+    const urls = await sign(rounds.flatMap((r) => r.media));
+    const kindOf = (f) => (/\.(png|jpe?g|webp|gif|svg|avif)$/i.test(f) ? 'image' : /\.(mp3|wav|ogg|m4a|aiff?|flac)$/i.test(f) ? 'sound' : /\.(mp4|mov|webm|m4v)$/i.test(f) ? 'video' : 'doc');
+    const verdicts = must(vs);
+    return must(ps).map((p) => ({
+      id: `p${p.number}`, number: p.number, model: p.model, slot: p.slot, status: p.status, by: p.by_name, opened: p.opened_at,
+      request: p.request ? `r${p.request}` : null,
+      rounds: rounds.filter((r) => r.proposal === p.number).map((r) => ({
+        media: r.media, note: r.note, change: r.change, at: r.at,
+        mediaInfo: r.media.map((f) => ({ file: f, name: f.split('/').pop(), url: urls.get(f) || '', kind: kindOf(f) })),
+      })),
+      verdicts: verdicts.filter((v) => v.proposal === p.number).map((v) => ({ status: v.status, note: v.note, round: v.round, at: v.at, by: v.by_name })),
+    }));
+  }
+
+  async function decide(project, number, status, note = '') {
+    return must(await db.rpc('decide', { p: project, proposal_number: number, verdict: status, verdict_note: note }));
   }
 
   // <project>/models/<kind>/<key>/<name>, made unique if the name is taken.
@@ -139,7 +170,8 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
     if (!f) return;
     must(await db.from('requests').update({ status: 'dropped', resolved_by: by, resolved_at: new Date().toISOString() })
       .eq('project', project).eq('file', f.id).eq('status', 'open'));
-    must(await db.storage.from(BUCKET).remove([f.path]));
+    // An approved look points at the proposal's own picture: keep that one.
+    if (!f.path.includes('/proposals/')) must(await db.storage.from(BUCKET).remove([f.path]));
     must(await db.from('files').delete().eq('id', f.id));
   }
 
@@ -161,13 +193,13 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
       timer = setTimeout(onChange, 300);
     };
     channel = db.channel(`studio:${project}`);
-    for (const table of ['kinds', 'models', 'files', 'requests']) {
+    for (const table of ['kinds', 'models', 'files', 'requests', 'proposals', 'proposal_rounds', 'verdicts']) {
       channel.on('postgres_changes', { event: '*', schema: 'public', table, filter: `project=eq.${project}` }, changed);
     }
     channel.subscribe();
   }
 
-  return { db, me, signIn, signOut, models, library, attach, note, resolve, detach, download, watch };
+  return { db, me, signIn, signOut, models, library, proposals, decide, attach, note, resolve, detach, download, watch };
 }
 
 module.exports = { connect };

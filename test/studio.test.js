@@ -131,15 +131,10 @@ test('proposals: pending until approved, changes need a new round, approval land
   assert.throws(() => proposals.propose(cfg.libraryDir, { model: 'plant:oak', media: [] }), /at least one/);
 });
 
-test('cli: propose, revise and status', () => {
-  const { tmp, cfg } = repos();
-  const env = { ...process.env, STUDIO_CARD_GAME: cfg.cardGameDir, STUDIO_WORLD_ENGINE: cfg.worldEngineDir, STUDIO_LIBRARY: cfg.libraryDir };
-  const cli = (...a) => JSON.parse(execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), ...a, '--json'], { env }).toString());
-  const shot = path.join(tmp, 's.png');
-  fs.writeFileSync(shot, 'x');
-  const p = cli('propose', 'rock:limestone', shot, '--slot', 'look', '--note', 'paler cliffs');
-  assert.equal(cli('status', p.id)[0].status, 'pending');
-  assert.throws(() => execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), 'propose', 'rock:nope', shot], { env, stdio: 'pipe' }));
+test('cli: proposals need a project and the secret key', () => {
+  const env = { ...process.env, SUPABASE_SECRET_KEY: '' };
+  const run = (...a) => execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), ...a], { env, stdio: 'pipe' });
+  assert.throws(() => run('status'), /--project/);
 });
 
 test('boards: create, add pasted and dropped media, save, read from the CLI', () => {
