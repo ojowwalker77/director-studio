@@ -22,6 +22,7 @@ function repos() {
   put('card-game/crates/fate-cards/data/world_keys.ron', 'world_keys.ron');
   put('world-engine/crates/we-world/src/land/rock.rs', 'rock.rs');
   put('world-engine/crates/we-world/src/life/plants.rs', 'plants.rs');
+  put('world-engine/crates/we-world/src/life/herds.rs', 'herds.rs');
   put('world-engine/crates/we-world/src/weather.rs', 'weather.rs');
   put('world-engine/crates/we-world/src/land/water.rs', 'water.rs');
   put('world-engine/crates/we-sound/data/sounds.json', 'sounds.json');
@@ -66,7 +67,7 @@ test('catalog: every kind, links resolve, cross-game event link', () => {
   const { cfg } = repos();
   const c = build(cfg);
   assert.deepEqual(c.errors, []);
-  for (const k of ['card', 'tag', 'number', 'event', 'action', 'rule', 'rock', 'plant', 'water', 'weather']) {
+  for (const k of ['card', 'tag', 'number', 'event', 'action', 'rule', 'rock', 'plant', 'animal', 'water', 'weather']) {
     assert.ok(c.models.some((m) => m.kind === k), k);
   }
   const missing = c.models.flatMap((m) => m.links.filter((l) => l.missing));
@@ -167,6 +168,10 @@ test('source: the lines that define a model, and saving an edit to them', () => 
   const oak = source.spans(get('plant:oak'), cfg);
   assert.equal(oak.length, 2);
   assert.match(oak[1].text, /name: "oak"/);
+  const zebra = get('animal:zebra');
+  assert.equal(zebra.name, 'Zebra');
+  assert.equal(zebra.props.drinks, true);
+  assert.match(source.spans(zebra, cfg)[1].text, /name: "zebra"/);
   assert.match(source.spans(get('weather:lightning_strike'), cfg)[0].text, /LightningStrike \{/);
 
   // Save writes the new lines in place; a stale span is refused.

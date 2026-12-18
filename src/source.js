@@ -93,7 +93,8 @@ function ranges(m, L) {
       const variant = grab(L, (l) => new RegExp(`^\\s*${v}\\s*,\\s*$`).test(l));
       return [...variant.slice(0, 1), ...grab(L, (l) => l.includes(`Rock::${v} =>`)).map(([, e]) => [e, e, fnName(L, e)])];
     }
-    case 'plant': {
+    case 'plant':
+    case 'animal': {
       const v = pascal(m.key);
       const variant = grab(L, (l) => new RegExp(`^\\s*${v}\\s*,\\s*$`).test(l)).slice(0, 1);
       const row = L.findIndex((l) => new RegExp(`name:\\s*"${esc(m.key)}"`).test(l));
