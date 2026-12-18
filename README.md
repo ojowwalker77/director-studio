@@ -9,8 +9,9 @@ request that an agent can pick up and wire into the game.
 Shared data lives in one Supabase project, so everyone signed in sees the same
 models. One Supabase project serves many games: each game is a project row with
 its own members, kinds and models (see `supabase/migrations`). Files attached to
-models, notes and requests live there too, so everyone sees them. Proposals and
-boards still sit in the local `library/` folder; they move next.
+models, notes, requests, proposals, boards and research docs live there too, so
+everyone sees them. Studio keeps a copy on disk and Supabase tells it what changed.
+The old local `library/` folder is read only by `bin/import-library.js`, once.
 
 To move an old local `library/` up once (acts as you, through Studio's saved
 sign-in): `node bin/import-library.js --project godbox` (`--dry-run` first).
@@ -81,8 +82,8 @@ ship the change.
 
 Free space next to the catalog: paste or drop images, video files and sounds,
 double-click to write, P to draw, drag the background to pan, pinch to zoom, ⌫
-to remove, ⌘Z to undo. Agents read boards with `studio boards` and
-`studio board <id> --json`.
+to remove, ⌘Z to undo. Agents read boards with `studio boards --project godbox` and
+`studio board <id> --project godbox --json`.
 
 ## Code
 
@@ -95,11 +96,12 @@ refused rather than merged.
 
 ## Where things live
 
-    library/<kind>/<key>/    files attached to a model
-    library/requests.json    every request, open or done
-    library/proposals/       proposed media, by proposal and round
-    library/proposals.json   every proposal and its verdicts
-    library/boards/<id>/     a board: board.json plus its media
+All in the Supabase project, one `project` per game. Files sit in the private
+`studio` bucket:
+
+    <project>/models/<kind>/<key>/      files attached to a model
+    <project>/proposals/p<n>/r<k>/      proposed media, by proposal and round
+    <project>/boards/<board id>/        media pasted or dropped on a board
 
 `has_image`, `has_sound`, `has_model` and `has_doc` are worked out from the files
 in a model's folder.

@@ -137,7 +137,7 @@ test('cli: proposals need a project and the secret key', () => {
   assert.throws(() => run('status'), /--project/);
 });
 
-test('boards: create, add pasted and dropped media, save, read from the CLI', () => {
+test('local boards (read by the one-time import): create, add media, save', () => {
   const boards = require('../src/boards');
   const { tmp, cfg } = repos();
   const b = boards.create(cfg.libraryDir, 'Mood: autumn');
@@ -156,12 +156,8 @@ test('boards: create, add pasted and dropped media, save, read from the CLI', ()
     { id: 'd', type: 'stroke', points: [[0, 0], [5, 5]], width: 2 },
   ];
   boards.save(cfg.libraryDir, b.id, b);
-  const env = { ...process.env, STUDIO_CARD_GAME: cfg.cardGameDir, STUDIO_WORLD_ENGINE: cfg.worldEngineDir, STUDIO_LIBRARY: cfg.libraryDir };
-  const cli = (...x) => JSON.parse(execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), ...x, '--json'], { env }).toString());
-  assert.equal(cli('boards')[0].items, 4);
-  const got = cli('board', 'mood-autumn');
-  assert.ok(fs.existsSync(got.items[1].path));
-  assert.equal(got.items[2].text, 'less green');
+  assert.equal(boards.list(cfg.libraryDir)[0].items, 4);
+  assert.equal(boards.get(cfg.libraryDir, 'mood-autumn').items[2].text, 'less green');
 });
 
 test('source: the lines that define a model, and saving an edit to them', () => {
@@ -219,7 +215,7 @@ test('cache: first sync takes everything, later ones only changes and tombstones
   const data = {
     kinds: [{ project: 'g', key: 'rock', updated_at: '2026-01-01T00:00:00Z' }],
     models: [{ project: 'g', id: 'rock:a', updated_at: '2026-01-01T00:00:00Z' }, { project: 'g', id: 'rock:b', updated_at: '2026-01-01T00:00:00Z' }],
-    files: [], requests: [], proposals: [], proposal_rounds: [], verdicts: [], docs: [], tombstones: [],
+    files: [], requests: [], proposals: [], proposal_rounds: [], verdicts: [], docs: [], boards: [], board_items: [], tombstones: [],
   };
   const asked = [];
   const db = {
@@ -267,4 +263,46 @@ test('cache: first sync takes everything, later ones only changes and tombstones
   saved.tables = 'kinds,models';
   fs.writeFileSync(f, JSON.stringify(saved));
   assert.equal(createCache({ db, dir }).hasCopy('g'), false);
+});
+
+test('boards in the cloud: a save writes only what changed', async () => {
+  const { connect } = require('../src/cloud');
+  const os = require('os');
+  const c = connect({ supabaseUrl: 'https://example.supabase.co', supabaseKey: 'sb_publishable_x', sessionFile: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 's-')), 's.json') });
+  const calls = [];
+  c.db.from = (t) => {
+    const q = { op: null, arg: null };
+    const chain = {
+      update: (v) => { q.op = 'update'; q.arg = v; return chain; },
+      upsert: (v) => { q.op = 'upsert'; q.arg = v; return chain; },
+      delete: () => { q.op = 'delete'; return chain; },
+      eq: () => chain,
+      in: (_c, v) => { q.arg = v; return chain; },
+      select: () => chain,
+      single: () => chain,
+      then: (res) => { calls.push([t, q.op, q.arg]); res({ data: Array.isArray(q.arg) ? q.arg : { ...q.arg }, error: null }); },
+    };
+    return chain;
+  };
+  const rows = {
+    boards: [{ id: 'b1', project: 'g', name: 'Mood', view: { x: 0, y: 0, zoom: 1 }, updated_at: '1' }],
+    board_items: [
+      { id: 'i1', board: 'b1', project: 'g', type: 'note', x: 1, y: 2, w: 240, h: 40, z: 0, data: { text: 'hi' } },
+      { id: 'i2', board: 'b1', project: 'g', type: 'stroke', x: 0, y: 0, w: null, h: null, z: 1, data: { points: [[0, 0]], width: 2 } },
+    ],
+  };
+  const b = c.boardGet(rows, 'b1');
+  assert.deepEqual(b.items[0], { text: 'hi', id: 'i1', type: 'note', x: 1, y: 2, w: 240, h: 40 });
+  assert.equal(c.boardList(rows)[0].items, 2);
+  // Nothing changed: nothing written.
+  await c.boardSave('g', rows, 'b1', b);
+  assert.equal(calls.length, 0);
+  // Move the note, drop the stroke, add a picture.
+  b.items[0].x = 50;
+  b.items.splice(1, 1, { id: 'i3', type: 'image', src: 'a.png', x: 0, y: 0, w: 320, h: 200 });
+  const out = await c.boardSave('g', rows, 'b1', b);
+  assert.deepEqual(calls.map(([t, op]) => `${t} ${op}`), ['board_items upsert', 'board_items delete']);
+  assert.deepEqual(calls[0][2].map((r) => r.id), ['i1', 'i3']);
+  assert.deepEqual(calls[0][2][1].data, { src: 'a.png' });
+  assert.deepEqual(out.gone, ['i2']);
 });

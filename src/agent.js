@@ -135,7 +135,21 @@ async function agent(project) {
     return reqOut(must(await db.from('requests').insert({ project, model, slot: 'note', note: text, by_name: by }).select().single()), new Map());
   }
 
-  return { db, status, propose, revise, todo, resolve, note };
+  // Boards are the director's: read them, never write them.
+  async function boards() {
+    const bs = must(await db.from('boards').select('id, name, updated_at, board_items(count)').eq('project', project).order('updated_at', { ascending: false }));
+    return bs.map((b) => ({ id: b.id, name: b.name, items: b.board_items?.[0]?.count || 0, updated: b.updated_at }));
+  }
+
+  async function board(id) {
+    const b = must(await db.from('boards').select('id, name, view').eq('project', project).eq('id', id).single());
+    const rows = must(await db.from('board_items').select('*').eq('board', id).order('z'));
+    const items = rows.map((r) => ({ ...r.data, id: r.id, type: r.type, x: r.x, y: r.y, w: r.w, h: r.h,
+      ...(r.data.src ? { path: `${project}/boards/${id}/${r.data.src}` } : {}), ...(r.data.points ? { points: r.data.points.length } : {}) }));
+    return { ...b, items };
+  }
+
+  return { db, status, propose, revise, todo, resolve, note, boards, board };
 }
 
 module.exports = { agent };

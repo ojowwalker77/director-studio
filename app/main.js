@@ -53,7 +53,8 @@ async function who() {
 // Studio runs.
 const synced = new Set();
 async function ensureSynced(project) {
-  cloud.watch(project, cache.tables, (table, payload) => cache.apply(project, table, payload) && changed());
+  // Board edits arrive many times a second while dragging; the board keeps its own state.
+  cloud.watch(project, cache.tables, (table, payload) => cache.apply(project, table, payload) && table !== 'board_items' && changed());
   if (!cache.hasCopy(project)) {
     await cache.sync(project);
     synced.add(project);
@@ -160,6 +161,7 @@ const here = async () => {
 };
 const MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml',
   '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.aif': 'audio/aiff', '.aiff': 'audio/aiff', '.flac': 'audio/flac',
+  '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.m4v': 'video/mp4',
   '.md': 'text/markdown', '.txt': 'text/plain', '.pdf': 'application/pdf', '.html': 'text/plain' };
 async function attachFile(id, file, note = '') {
   const slot = assetKind(file);
@@ -186,15 +188,45 @@ ipcMain.handle('proposal:decide', async (_e, id, status, note) => {
   const { project } = await here();
   return keep(project, 'proposals', await cloud.decide(project, Number(String(id).replace(/\D/g, '')), String(status), String(note || '')));
 });
-ipcMain.handle('boards:list', () => {
-  if (!boards.list(cfg.libraryDir).length) boards.create(cfg.libraryDir, 'Board');
-  return boards.list(cfg.libraryDir);
+// Boards live in the shared project too; their media load through studio-media:.
+async function boardRows() {
+  const { project } = await here();
+  await ensureSynced(project);
+  return { project, rows: cache.rows(project) };
+}
+ipcMain.handle('boards:list', async () => {
+  let { project, rows } = await boardRows();
+  if (!rows.boards.length) {
+    keep(project, 'boards', await cloud.boardCreate(project, 'Board'));
+    rows = cache.rows(project);
+  }
+  return cloud.boardList(rows);
 });
-ipcMain.handle('board:get', (_e, id) => ({ ...boards.get(cfg.libraryDir, id), base: pathToFileURL(boards.dir(cfg.libraryDir, id) + path.sep).href }));
-ipcMain.handle('board:create', (_e, name) => boards.create(cfg.libraryDir, name));
-ipcMain.handle('board:save', (_e, id, b) => boards.save(cfg.libraryDir, id, b));
-ipcMain.handle('board:file', (_e, id, file) => boards.addFile(cfg.libraryDir, id, file));
-ipcMain.handle('board:bytes', (_e, id, name, bytes) => boards.addBytes(cfg.libraryDir, id, name, bytes));
+ipcMain.handle('board:get', async (_e, id) => {
+  const { project, rows } = await boardRows();
+  return { ...cloud.boardGet(rows, id), base: `studio-media://m/${project}/boards/${id}/` };
+});
+ipcMain.handle('board:create', async (_e, name) => {
+  const { project } = await here();
+  return keep(project, 'boards', await cloud.boardCreate(project, String(name)));
+});
+ipcMain.handle('board:save', async (_e, id, b) => {
+  const { project, rows } = await boardRows();
+  const out = await cloud.boardSave(project, rows, id, b);
+  if (out.board) keep(project, 'boards', out.board);
+  for (const r of out.items) keep(project, 'board_items', r);
+  for (const k of out.gone) cache.apply(project, 'tombstones', { new: { tbl: 'board_items', key: k } });
+  return true;
+});
+async function boardMedia(id, name, bytes) {
+  const type = boards.mediaType(name);
+  if (!type) throw new Error(`Boards take images, video files and sounds, not ${name}`);
+  const { project } = await here();
+  const src = await cloud.boardUpload(project, id, name, bytes, MIME[path.extname(name).toLowerCase()] || 'application/octet-stream');
+  return { src, type };
+}
+ipcMain.handle('board:file', (_e, id, file) => boardMedia(id, path.basename(file), fs.readFileSync(file)));
+ipcMain.handle('board:bytes', (_e, id, name, bytes) => boardMedia(id, String(name), Buffer.from(bytes)));
 // A stored file is a bucket path (godbox/models/...); anything else is on disk.
 const stored = (file) => !path.isAbsolute(file);
 async function localCopy(file) {

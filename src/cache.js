@@ -20,6 +20,8 @@ const TABLES = {
   proposal_rounds: (r) => `${r.proposal}:${r.round}`,
   verdicts: (r) => String(r.id),
   docs: (r) => r.id,
+  boards: (r) => r.id,
+  board_items: (r) => r.id,
 };
 
 // Look back a little past the last sync, so a clock that runs a bit off on
