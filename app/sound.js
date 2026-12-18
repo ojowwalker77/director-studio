@@ -56,53 +56,44 @@ function soundScreen() {
   const rule = ruleOf(m);
   const inputs = inputsOf(m);
   if (!rule.inputs.some((i) => i.key === SE.x)) SE.x = rule.inputs[0].key;
-  if (!rule.sound.layers.some((l) => l.key === SE.track)) SE.track = rule.sound.layers[0].key;
   const xin = rule.inputs.find((i) => i.key === SE.x);
   const ax = axis(xin);
   const refresh = [];
   const update = () => refresh.forEach((f) => f());
+  const meters = {};
 
-  // ----- transport -----
-  const meterMaster = h('span', { class: 'se-meter wide' }, h('i', {}));
-  const transport = h('div', { class: 'se-transport' },
-    h('button', { class: 'se-play', title: 'Play one (space)', onclick: () => fire(m, meters) }, icon('play')),
-    h('button', { class: 'se-btn' + (SE.loop ? ' on' : ''), title: 'Keep playing, one every half second', onclick: () => { SE.loop = !SE.loop; loop(m, meters); render(); } }, 'Loop'),
-    meterMaster);
+  // The ear's reading, top right.
+  const reading = h('span', { class: 'sd-reading' });
+  refresh.push(() => {
+    const r = SoundMix.mix(rule, inputs);
+    reading.textContent = r.audible ? `${r.earDb.toFixed(0)} dB at the ear` : 'Too quiet to hear at this zoom';
+    reading.classList.toggle('off', !r.audible);
+  });
 
-  // ----- events list -----
-  const events = h('div', { class: 'se-events' },
-    h('div', { class: 'se-h' }, 'Events'),
-    all.map((x) => h('button', { class: 'se-event' + (x === m ? ' on' : ''), onclick: () => { S.sound = x.id; render(); } },
-      icon('sound'), h('span', {}, x.name), changed(x) && h('span', { class: 'se-dot', title: 'Changed, not saved' }))));
-
-  // ----- parameter tabs -----
-  const tabs = h('div', { class: 'se-tabs' },
-    h('div', { class: 'se-tabrow' }, rule.inputs.map((i) => h('button', { class: 'se-tab' + (i.key === SE.x ? ' on' : ''), title: i.means, onclick: () => { SE.x = i.key; render(); } }, i.key))),
-    h('div', { class: 'se-seg' },
-      ['volume', 'pitch'].map((p) => h('button', { class: SE.prop === p ? 'on' : '', onclick: () => { SE.prop = p; render(); } }, p === 'volume' ? 'Volume' : 'Pitch'))));
-
-  // ----- ruler -----
-  const ruler = h('div', { class: 'se-ruler' }, ax.ticks.map((v) => {
+  // Ruler and cursor: the chosen parameter runs left to right; the cursor is its value now.
+  const ruler = h('div', { class: 'sd-ruler' }, ax.ticks.map((v) => {
     const t = h('span', {}, num(v));
     t.style.left = `${ax.to(v) * 100}%`;
     return t;
   }));
+  const cursor = h('div', { class: 'sd-cursor' }, h('span', {}));
 
-  // ----- tracks -----
-  const meters = {};
-  const tracks = rule.sound.layers.map((l) => {
+  // One card per layer: its name, its takes as waveform, and its curve on top.
+  const cards = rule.sound.layers.map((l) => {
     const curves = (l[SE.prop] ||= []);
     let curve = curves.find((c) => c.input === SE.x);
     const takes = takesOf(m, l.key);
-    const gainOut = h('span', { class: 'se-db' });
-    const meter = h('span', { class: 'se-meter' }, h('i', {}));
+    const open = SE.track === l.key;
+    const level = h('span', { class: 'sd-level' });
+    const meter = h('span', { class: 'sd-meter' }, h('i', {}));
     meters[l.key] = meter;
-    const lane = h('div', { class: 'se-lane' + (curve ? '' : ' flat'), title: curve ? 'Drag points. Double-click to add one, Alt-click to remove.' : `Double-click to automate ${SE.prop} by ${SE.x}` });
-    const wave = h('canvas', { class: 'se-wave' });
+    const lane = h('div', { class: 'sd-lane' + (curve ? '' : ' flat') });
+    const wave = h('canvas', {});
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    svg.setAttribute('class', 'se-curve');
-    lane.append(wave, svg);
-    if (!takes.length) lane.append(h('span', { class: 'se-empty' }, `Drop ${l.key} recordings`));
+    const now = h('i', { class: 'now' });
+    lane.append(wave, now, svg);
+    refresh.push(() => { now.style.left = `${ax.to(inputs[SE.x]) * 100}%`; });
+    lane.title = curve ? 'Drag a point. Double-click to add one, Alt-click to remove it.' : `Double-click to shape ${SE.prop} by ${SE.x}`;
 
     const top = () => Math.max(SE.prop === 'pitch' ? 2 : 1, ...(curve ? curve.points.map((p) => p[1]) : [1]));
     function draw() {
@@ -112,12 +103,12 @@ function soundScreen() {
       drawWave(wave, takes, W, H);
       const yMax = top();
       const X = (v) => ax.to(v) * W;
-      const Y = (v) => H - 6 - (v / yMax) * (H - 12);
+      const Y = (v) => H - 8 - (v / yMax) * (H - 16);
+      const NS = 'http://www.w3.org/2000/svg';
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
       svg.replaceChildren();
       const pts = curve ? curve.points : [[xin.min, 1], [xin.max, 1]];
       const line = [[0, Y(pts[0][1])], ...pts.map(([x, y]) => [X(x), Y(y)]), [W, Y(pts[pts.length - 1][1])]];
-      const NS = 'http://www.w3.org/2000/svg';
       const fill = document.createElementNS(NS, 'path');
       fill.setAttribute('d', `M0,${H} ` + line.map(([x, y]) => `L${x},${y}`).join(' ') + ` L${W},${H} Z`);
       fill.setAttribute('class', 'fill');
@@ -130,20 +121,18 @@ function soundScreen() {
         const c = document.createElementNS(NS, 'circle');
         c.setAttribute('cx', X(p[0]));
         c.setAttribute('cy', Y(p[1]));
-        c.setAttribute('r', 4.5);
+        c.setAttribute('r', 4);
         c.addEventListener('pointerdown', (e) => {
           e.stopPropagation();
           if (e.altKey && curve.points.length > 2) { curve.points.splice(k, 1); draw(); update(); markDirty(); return; }
           const r = lane.getBoundingClientRect();
           const move = (ev) => {
-            const t = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
-            let x = ax.from(t);
             const lo = curve.points[k - 1]?.[0] ?? xin.min;
             const hi = curve.points[k + 1]?.[0] ?? xin.max;
-            x = Math.min(hi, Math.max(lo, x));
-            const y = Math.max(0, ((r.bottom - 6 - ev.clientY) / (r.height - 12)) * yMax);
+            const x = Math.min(hi, Math.max(lo, ax.from(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)))));
+            const y = Math.min(yMax, Math.max(0, ((r.bottom - 8 - ev.clientY) / (r.height - 16)) * yMax));
             p[0] = +x.toPrecision(3);
-            p[1] = +Math.min(yMax, y).toFixed(2);
+            p[1] = +y.toFixed(2);
             draw();
             update();
           };
@@ -162,8 +151,7 @@ function soundScreen() {
         curves.push(curve);
         lane.classList.remove('flat');
       } else {
-        const y = +SoundMix.at(curve.points, x).toFixed(2);
-        curve.points.push([x, y]);
+        curve.points.push([x, +SoundMix.at(curve.points, x).toFixed(2)]);
         curve.points.sort((a, b) => a[0] - b[0]);
       }
       draw();
@@ -171,33 +159,39 @@ function soundScreen() {
       markDirty();
     });
     new ResizeObserver(draw).observe(lane);
-    dropOn(lane, m, l.key);
 
-    const head = h('div', { class: 'se-head' + (SE.track === l.key ? ' on' : ''), onclick: () => { SE.track = l.key; render(); } },
-      h('div', { class: 'se-name' }, h('b', {}, l.key), h('span', {}, takes.length ? plural(takes.length, 'take', 'takes') : 'empty')),
-      h('div', { class: 'se-ms' },
-        h('button', { class: 'se-btn small' + (SE.muted.has(l.key) ? ' on' : ''), title: 'Mute', onclick: (e) => { e.stopPropagation(); toggle(SE.muted, l.key); render(); } }, 'M'),
-        h('button', { class: 'se-btn small' + (SE.solo.has(l.key) ? ' on' : ''), title: 'Solo', onclick: (e) => { e.stopPropagation(); toggle(SE.solo, l.key); render(); } }, 'S'),
-        gainOut, meter));
+    const remove = (a) => () => { if (confirm(`Remove ${a.name}?`)) window.studio.detach(m.id, a.name).then(load); };
+    const name = h('div', { class: 'sd-name', onclick: () => { SE.track = open ? null : l.key; render(); } },
+      h('b', {}, humanize(l.key)),
+      h('span', {}, takes.length ? plural(takes.length, 'take', 'takes') : 'No takes yet'),
+      h('div', { class: 'sd-ms' },
+        h('button', { class: SE.muted.has(l.key) ? 'on' : '', title: 'Mute', onclick: (e) => { e.stopPropagation(); toggle(SE.muted, l.key); render(); } }, 'M'),
+        h('button', { class: SE.solo.has(l.key) ? 'on' : '', title: 'Solo', onclick: (e) => { e.stopPropagation(); toggle(SE.solo, l.key); render(); } }, 'S')));
+    const card = h('div', { class: 'sd-card' + (open ? ' open' : '') },
+      h('div', { class: 'sd-row' }, name, lane, h('div', { class: 'sd-out' }, level, meter)),
+      open && h('div', { class: 'sd-takes' },
+        h('p', {}, `${l.means} One take plays at random on each step.`),
+        takes.length ? h('div', { class: 'sounds' }, takes.map((a) => soundRow(a, remove(a))))
+          : h('div', { class: 'sd-drop' }, `Drop ${l.key} recordings here.`)));
+    dropOn(card, m, l.key);
     refresh.push(() => {
       const r = SoundMix.mix(rule, inputs);
       const g = r.layers.find((y) => y.key === l.key);
-      gainOut.textContent = r.audible && heard(l.key) ? `${dB(g.gain)} dB` : 'off';
-      head.classList.toggle('quiet', !r.audible || g.gain < 0.005 || !heard(l.key));
+      const on = r.audible && g.gain >= 0.005 && heard(l.key);
+      level.textContent = on ? `${dB(g.gain)} dB` : '';
+      card.classList.toggle('quiet', !on);
     });
-    return { head, lane };
+    return card;
   });
 
-  // ----- cursor: the parameter's current value -----
-  const cursor = h('div', { class: 'se-cursor' }, h('span', {}));
-  const lanes = h('div', { class: 'se-lanes' }, ruler, tracks.map((t) => t.lane), cursor);
-  const place = () => {
+  const sheet = h('div', { class: 'sd-sheet' }, h('div', { class: 'sd-axis' }, ruler, cursor), cards);
+  const placeCursor = () => {
     cursor.style.left = `${ax.to(inputs[SE.x]) * 100}%`;
-    cursor.firstChild.textContent = `${SE.x} ${num(inputs[SE.x])}`;
+    cursor.firstChild.textContent = `${xin.key.replace(/_/g, ' ')} ${num(inputs[SE.x])}`;
   };
-  refresh.push(place);
+  refresh.push(placeCursor);
   ruler.addEventListener('pointerdown', (e) => {
-    const r = lanes.getBoundingClientRect();
+    const r = ruler.getBoundingClientRect();
     const set = (ev) => { inputs[SE.x] = ax.from(Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width))); update(); };
     set(e);
     const up = () => { window.removeEventListener('pointermove', set); window.removeEventListener('pointerup', up); };
@@ -205,68 +199,55 @@ function soundScreen() {
     window.addEventListener('pointerup', up);
   });
 
-  const sheet = h('div', { class: 'se-sheet' },
-    h('div', { class: 'se-heads' }, h('div', { class: 'se-rulerpad' }), tracks.map((t) => t.head)),
-    lanes);
+  // The world, on a card at the right: every parameter the game hands the sound.
+  const world = h('div', { class: 'sd-world' },
+    Object.entries(FROM).map(([from, label]) => {
+      const rows = rule.inputs.filter((i) => i.from === from).map((i) => {
+        const a2 = axis(i);
+        const out = h('span', { class: 'n' }, num(inputs[i.key]));
+        const range = h('input', { type: 'range', min: 0, max: 1, step: 0.002, value: a2.to(inputs[i.key]) });
+        range.addEventListener('input', () => { inputs[i.key] = a2.from(+range.value); update(); });
+        refresh.push(() => { out.textContent = num(inputs[i.key]); if (document.activeElement !== range) range.value = a2.to(inputs[i.key]); });
+        return h('label', { class: 'sd-param' + (i.key === SE.x ? ' on' : ''), title: i.means },
+          h('span', { class: 'k' }, i.key.replace(/_/g, ' ')), range, out);
+      });
+      return [h('div', { class: 'sd-group' }, label), rows];
+    }));
 
-  // ----- game parameters -----
-  const params = Object.entries(FROM).map(([from, label]) => {
-    const rows = rule.inputs.filter((i) => i.from === from).map((i) => {
-      const ax2 = axis(i);
-      const out = h('span', { class: 'n' }, num(inputs[i.key]));
-      const range = h('input', { type: 'range', min: 0, max: 1, step: 0.002, value: ax2.to(inputs[i.key]) });
-      range.addEventListener('input', () => { inputs[i.key] = ax2.from(+range.value); update(); });
-      refresh.push(() => { out.textContent = num(inputs[i.key]); if (document.activeElement !== range) range.value = ax2.to(inputs[i.key]); });
-      return h('div', { class: 'se-param' + (i.key === SE.x ? ' on' : ''), title: i.means }, h('span', { class: 'k', onclick: () => { SE.x = i.key; render(); } }, i.key), range, out);
-    });
-    return h('div', { class: 'se-pgroup' }, h('div', { class: 'se-h' }, label), rows);
-  });
-  const air = h('div', { class: 'se-air' });
-  refresh.push(() => {
-    const r = SoundMix.mix(rule, inputs);
-    air.replaceChildren(
-      h('div', {}, h('span', {}, 'At the ear'), h('b', {}, `${r.earDb.toFixed(0)} dB`)),
-      h('div', {}, h('span', {}, 'Heard above'), h('b', {}, `${r.floorDb.toFixed(0)} dB`)),
-      h('div', {}, h('span', {}, 'Low-pass'), h('b', {}, `${(r.cutoffHz / 1000).toFixed(1)} kHz`)),
-      h('div', {}, h('span', {}, 'Voice'), h('b', {}, r.audible ? 'plays' : 'culled')));
-  });
-  const side = h('div', { class: 'se-side' }, h('div', { class: 'se-h' }, 'Game parameters'), params, h('div', { class: 'se-h' }, 'Output'), air);
+  // Floating toolbar, as on a board.
+  const along = h('button', { class: 'sd-pick', title: 'Which value runs left to right', onclick: (e) => popMenu(e.currentTarget,
+    rule.inputs.map((i) => h('button', { class: i.key === SE.x ? 'on' : '', onclick: () => { SE.x = i.key; render(); } }, i.key.replace(/_/g, ' ')))) },
+  h('span', {}, 'By'), h('b', {}, xin.key.replace(/_/g, ' ')), icon('chevron-down'));
+  const seg = h('div', { class: 'sd-seg' }, ['volume', 'pitch'].map((p) => h('button', { class: SE.prop === p ? 'on' : '', onclick: () => { SE.prop = p; render(); } }, p === 'volume' ? 'Volume' : 'Pitch')));
+  const tools = h('div', { class: 'btools sd-tools' },
+    ibtn('play', 'Play one step (space)', () => fire(m, meters)),
+    h('button', { class: 'zoom' + (SE.loop ? ' on' : ''), title: 'Keep stepping', onclick: () => { SE.loop = !SE.loop; loop(m, meters); render(); } }, SE.loop ? 'Stop' : 'Loop'),
+    h('span', { class: 'bsep' }), along, h('span', { class: 'bsep' }), seg);
 
-  // ----- deck: the selected track -----
-  const sel = rule.sound.layers.find((l) => l.key === SE.track);
-  const selTakes = takesOf(m, sel.key);
-  const remove = (a) => () => { if (confirm(`Remove ${a.name}?`)) window.studio.detach(m.id, a.name).then(load); };
-  const packs = S.cat.docs.find((d) => d.tags.includes('sound-packs'));
-  const autos = [...(sel.volume || []).map((c) => `volume by ${c.input}`), ...(sel.pitch || []).map((c) => `pitch by ${c.input}`), ...(rule.sound.pitch || []).map((c) => `pitch by ${c.input} (event)`)];
-  const deck = h('div', { class: 'se-deck' },
-    h('div', { class: 'se-deck-col' },
-      h('div', { class: 'se-h' }, `${sel.key} · multi instrument`),
-      h('p', { class: 'se-means' }, sel.means, ' One take is picked at random on each hit.'),
-      packs && h('a', { class: 'se-link', href: '#', onclick: (e) => { e.preventDefault(); go('doc', { doc: packs.id }); } }, 'Where to find recordings'),
-      selTakes.length ? h('div', { class: 'sounds' }, selTakes.map((a) => soundRow(a, remove(a)))) : h('div', { class: 'se-drop' }, `Drop ${sel.key} recordings here, or name them ${sel.key}-1.wav, ${sel.key}-2.wav…`)),
-    h('div', { class: 'se-deck-col narrow' },
-      h('div', { class: 'se-h' }, 'Automation'),
-      autos.length ? autos.map((a) => h('div', { class: 'se-auto' }, a)) : h('div', { class: 'se-auto none' }, 'None'),
-      h('div', { class: 'se-h' }, 'Effects'),
-      h('div', { class: 'se-auto' }, 'Low-pass by distance'),
-      h('div', { class: 'se-auto' }, '−6 dB per doubled distance')));
-  dropOn(deck, m, sel.key);
-
-  const dirty = h('div', { class: 'se-save' + (changed(m) ? ' on' : '') },
+  const dirty = h('div', { class: 'sd-save' + (changed(m) ? ' on' : '') },
     h('span', {}, 'Curves changed'),
-    h('button', { class: 'btn small', onclick: () => { edits[m.id] = null; render(); } }, 'Revert'),
-    h('button', { class: 'btn small primary', onclick: () => save(m) }, 'Save to sounds.json'));
+    h('button', { class: 'btn quiet small', onclick: () => { edits[m.id] = null; render(); } }, 'Revert'),
+    h('button', { class: 'btn small', onclick: () => save(m) }, 'Save'));
   function markDirty() { dirty.classList.toggle('on', changed(m)); }
 
+  const packs = S.cat.docs.find((d) => d.tags.includes('sound-packs'));
   update();
   return [
-    topbar(h('div', { class: 'crumbs' }, h('span', {}, 'Sound'), icon('chevron-right'), h('span', { class: 'here' }, m.name)), dirty, transport),
-    h('div', { class: 'se' }, events,
-      h('div', { class: 'se-main' }, tabs, sheet, deck),
-      side),
+    topbar(h('div', { class: 'crumbs' }, h('span', {}, 'Sound'), icon('chevron-right'), h('span', { class: 'here' }, m.name)),
+      dirty, reading,
+      ibtn('more', 'More', (e) => popMenu(e.currentTarget, [
+        packs && h('button', { onclick: () => go('doc', { doc: packs.id }) }, 'Where to find recordings'),
+        h('button', { onclick: () => select(m.id) }, 'Open its model page'),
+      ]))),
+    h('div', { class: 'sd' },
+      h('div', { class: 'sd-scroll' },
+        h('div', { class: 'sd-head' }, h('h1', {}, m.name), h('p', {}, m.text)),
+        sheet),
+      world, tools),
   ];
 }
 
+const humanize = (k) => k[0].toUpperCase() + k.slice(1).replace(/_/g, ' ');
 const toggle = (set, k) => (set.has(k) ? set.delete(k) : set.add(k));
 const heard = (k) => !SE.muted.has(k) && (!SE.solo.size || SE.solo.has(k));
 

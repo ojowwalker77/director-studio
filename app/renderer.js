@@ -215,6 +215,7 @@ function nav() {
     place('board', 'board', 'Boards', '', () => (S.place === 'board' ? null : showBoard(S.board && S.boards.some((b) => b.id === S.board) ? S.board : S.boards[0]?.id))),
     ...boards,
     place('sound', 'sound', 'Sound', '', () => go('sound')),
+    ...(S.place === 'sound' ? soundModels().map((x) => h('button', { class: 'nav model' + ((S.sound || soundModels()[0]?.id) === x.id ? ' on' : ''), onclick: () => go('sound', { sound: x.id }) }, h('span', { class: 'lab' }, x.name))) : []),
     place('research', 'book', 'Research', '', () => go('research')),
   );
 
