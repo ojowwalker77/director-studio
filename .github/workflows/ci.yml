@@ -14,4 +14,4 @@ jobs:
         with:
           node-version: 22
       - run: npm test
-      - run: node --check app/main.js && node --check app/preload.js && node --check app/renderer.js
+      - run: for f in app/*.js; do node --check "$f"; done

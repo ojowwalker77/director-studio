@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('studio', {
   link: (url) => ipcRenderer.invoke('link:open', url),
   open: (file) => ipcRenderer.invoke('file:open', file),
   reveal: (file) => ipcRenderer.invoke('file:reveal', file),
+  spans: (id) => ipcRenderer.invoke('source:spans', id),
+  saveSpan: (id, start, end, text, newText) => ipcRenderer.invoke('source:save', id, start, end, text, newText),
   source: (repo, file) => ipcRenderer.invoke('source:open', repo, file),
   onChange: (fn) => ipcRenderer.on('catalog:changed', fn),
 });

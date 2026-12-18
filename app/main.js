@@ -9,6 +9,7 @@ const { build, assetKind } = require('../src/catalog');
 const store = require('../src/store');
 const proposals = require('../src/proposals');
 const boards = require('../src/boards');
+const source = require('../src/source');
 const { config } = require('../src/config');
 
 const cfg = config();
@@ -84,6 +85,19 @@ ipcMain.handle('file:text', (_e, file) => fs.readFileSync(file, 'utf8').slice(0,
 ipcMain.handle('link:open', (_e, url) => /^https:\/\//.test(url) && shell.openExternal(url));
 ipcMain.handle('file:open', (_e, file) => shell.openPath(file));
 ipcMain.handle('file:reveal', (_e, file) => shell.showItemInFolder(file));
+// The file is always worked out here from the model, never taken from the page.
+const sourceModel = (id) => {
+  const m = build(cfg).models.find((x) => x.id === id);
+  if (!m) throw new Error(`No model ${id}.`);
+  return m;
+};
+ipcMain.handle('source:spans', (_e, id) => source.spans(sourceModel(id), cfg));
+ipcMain.handle('source:save', (_e, id, start, end, text, newText) => {
+  const m = sourceModel(id);
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) throw new Error('Bad line range.');
+  const { file } = source.sourceFile(m, cfg);
+  return source.save({ file, rel: m.source.file, start, end, text: String(text) }, String(newText));
+});
 ipcMain.handle('source:open', (_e, repo, file) => shell.openPath(path.join(repo === 'card-game' ? cfg.cardGameDir : cfg.worldEngineDir, file)));
 
 // Video players on boards: YouTube refuses to play inside a page that sends no

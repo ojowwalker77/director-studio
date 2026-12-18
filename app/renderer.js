@@ -179,7 +179,7 @@ function detail() {
     (m.links.length > 0) && [h('h2', {}, 'Links'), h('ul', { class: 'links' }, m.links.map((l) => linkRow(l.rel, l.to)))],
     (m.backlinks.length > 0) && [h('h2', {}, 'Used by'), h('ul', { class: 'links' }, m.backlinks.map((l) => linkRow(l.rel, l.from)))],
 
-    h('div', { class: 'src' }, h('a', { href: '#', onclick: (e) => { e.preventDefault(); window.studio.source(m.source.repo, m.source.file); } }, `${m.source.repo}/${m.source.file}`)),
+    codeSection(m),
   ));
 }
 

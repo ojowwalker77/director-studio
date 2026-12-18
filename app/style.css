@@ -18,6 +18,13 @@
   --serif: "Iowan Old Style", "Palatino", Georgia, serif;
   --sans: -apple-system, "SF Pro Text", system-ui, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  /* Syntax colours: muted, a step off the greys, never louder than the pictures. */
+  --code-bg: rgba(0, 0, 0, .022);
+  --hl-str: #6b7a3a;
+  --hl-num: #2f6a8a;
+  --hl-kw: #8a4a6b;
+  --hl-type: #8a5a24;
+  --warn: #a2492f;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -35,6 +42,12 @@
     --sel: #45433f;
     --btn-ink: #e6e4df;
     --btn-text: #1d1d1c;
+    --code-bg: rgba(255, 255, 255, .025);
+    --hl-str: #a9b97a;
+    --hl-num: #84b4cf;
+    --hl-kw: #cf96b3;
+    --hl-type: #d4a771;
+    --warn: #dd8a6c;
   }
 }
 
@@ -167,9 +180,53 @@ h2 { font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercas
 }
 .ask textarea:focus { border-color: var(--muted); height: 70px; }
 
-.src { margin-top: 44px; font: 11px var(--mono); color: var(--muted); }
-.src a { color: var(--muted); }
-.src a:hover { color: var(--accent); }
+/* Code: folded away at the foot of a model. Observing comes first. */
+.code { margin-top: 44px; }
+.code-head { display: flex; align-items: baseline; gap: 12px; font: 11px var(--mono); color: var(--muted); }
+.code-toggle { border: 0; background: none; padding: 0; font: 600 11px var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.code-toggle::before { content: "▸"; display: inline-block; width: 1.1em; font-size: 9px; transition: transform .12s; }
+.code-toggle.on::before { transform: rotate(90deg); }
+.code-toggle:hover, .code-toggle.on { color: var(--ink-2); }
+.code-file { color: var(--muted); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code-file:hover { color: var(--accent); text-decoration: underline; }
+.code-body { margin-top: 12px; display: grid; gap: 10px; }
+.code-body:empty { display: none; }
+.code-msg { font: 12px var(--sans); color: var(--muted); }
+
+.snip { border: 1px solid var(--rule); border-radius: 8px; background: var(--code-bg); overflow: hidden; }
+.snip-head { display: flex; gap: 10px; padding: 7px 14px 0; font: 11px var(--mono); color: var(--muted); }
+.snip-head b { font-weight: 600; color: var(--ink-2); }
+.snip-head span { margin-left: auto; }
+.edit { position: relative; }
+.edit .hl, .edit .src-edit {
+  margin: 0; padding: 8px 14px 12px; border: 0;
+  font: 12.5px/1.6 var(--mono); tab-size: 4; letter-spacing: 0;
+  white-space: pre; overflow-x: auto; overflow-y: hidden; box-sizing: border-box; width: 100%;
+}
+.edit .hl { color: var(--ink); pointer-events: none; overflow: hidden; }
+.edit .src-edit { position: absolute; inset: 0; resize: none; outline: none; background: transparent; color: transparent; caret-color: var(--ink); }
+.edit .src-edit::selection { background: var(--sel); color: transparent; }
+.snip:focus-within { border-color: var(--muted); }
+.rows { border: 1px solid var(--rule); border-radius: 8px; background: var(--code-bg); overflow: hidden; }
+.rows .snip { display: grid; grid-template-columns: 120px 1fr; border: 0; border-radius: 0; background: none; }
+.rows .snip + .snip { border-top: 1px solid var(--rule); }
+.rows .snip-head { padding: 0 0 0 14px; align-items: center; }
+.rows .snip-head span { display: none; }
+.rows .edit .hl, .rows .edit .src-edit { padding: 6px 14px 6px 0; }
+.rows .code-bar { grid-column: 1 / -1; }
+.rows .snip:focus-within { background: var(--hover); }
+.code-bar { display: none; align-items: center; gap: 8px; justify-content: flex-end; padding: 8px 10px; border-top: 1px solid var(--rule); }
+.code-bar .code-msg { margin-right: auto; padding-left: 4px; }
+.snip.dirty .code-bar, .snip.saved .code-bar, .snip.err .code-bar { display: flex; }
+.snip.saved:not(.dirty) .code-bar .b { display: none; }
+.snip.err .code-msg { color: var(--warn); }
+
+.hl .c { color: var(--muted); font-style: italic; }
+.hl .s { color: var(--hl-str); }
+.hl .n { color: var(--hl-num); }
+.hl .k { color: var(--hl-kw); }
+.hl .t { color: var(--hl-type); }
+.hl .f { color: var(--ink-2); }
 .blank { color: var(--muted); font: 16px var(--serif); margin-top: 30vh; text-align: center; }
 
 /* ---------- proposals ---------- */

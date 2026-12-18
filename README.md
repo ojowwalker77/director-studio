@@ -61,6 +61,15 @@ double-click to write, P to draw, drag the background to pan, pinch to zoom, ⌫
 to remove, ⌘Z to undo. Agents read boards with `studio boards` and
 `studio board <id> --json`.
 
+## Code
+
+At the foot of each model, a folded **Code** section shows the lines of game
+source that define it: a card's block in the RON file, a rock's doc line and
+each of its `Rock::X => value` arms, a plant's variant and traits row. Edit them
+in place and Save (⌘S) to write straight to the game repo file; Esc or Revert
+throws the edit away. If the file changed since you opened it, the save is
+refused rather than merged.
+
 ## Where things live
 
     library/<kind>/<key>/    files attached to a model
