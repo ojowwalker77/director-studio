@@ -186,10 +186,6 @@ ipcMain.handle('asset:detach', async (_e, id, name) => { const { project, by } =
 const keep = (project, table, row) => { if (row) cache.apply(project, table, { new: row }); return row; };
 ipcMain.handle('note:add', async (_e, id, text) => { const { project, by } = await here(); return keep(project, 'requests', await cloud.note(project, by, id, String(text))); });
 ipcMain.handle('request:drop', async (_e, rid) => { const { project, by } = await here(); return keep(project, 'requests', await cloud.resolve(project, by, Number(String(rid).replace(/\D/g, '')), { status: 'dropped' })); });
-ipcMain.handle('proposal:decide', async (_e, id, status, note) => {
-  const { project } = await here();
-  return keep(project, 'proposals', await cloud.decide(project, Number(String(id).replace(/\D/g, '')), String(status), String(note || '')));
-});
 // Boards live in the shared project too; their media load through studio-media:.
 async function boardRows() {
   const { project } = await here();

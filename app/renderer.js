@@ -1,10 +1,10 @@
 // The window: places and models in the sidebar, one screen on the right.
-// Screens follow the designs in Studio/screens: To review, a model's page,
-// a board, Research, and Open requests in the same quiet page style.
+// Screens follow the designs in Studio/screens: a model's page, a board,
+// Research, and Open requests in the same quiet page style. Agents add their
+// work straight onto models; nothing waits for review.
 
 const S = {
-  place: 'review', // review | requests | model | board | research | doc
-  tab: 'pending', // To review: pending | changes | decided
+  place: 'model', // requests | model | board | research | sound | doc
   id: null, // the model on show
   doc: null,
   board: null,
@@ -12,12 +12,10 @@ const S = {
   open: new Set(), // model kinds unfolded in the sidebar
   q: '',
   finding: false,
-  flash: null, // a proposal to bring into view on To review
   cat: null,
 };
-const pending = (m) => m.proposals.filter((p) => p.status === 'pending');
-// Approving a proposal opens a request for agents to ship it. That one is the
-// agents' business: the director sees it on the proposal, not as a note.
+// Approving a proposal (when Studio still had reviews) opened a request for
+// agents to ship it. Those were the agents' business, not the director's notes.
 const shipping = () => new Set(S.cat.proposals.map((p) => p.request).filter(Boolean));
 
 function h(tag, attrs, ...kids) {
@@ -92,10 +90,7 @@ async function load() {
   document.body.classList.remove('gated');
   const first = !S.cat;
   S.cat = cat;
-  if (first) {
-    await loadBoards();
-    if (!S.cat.proposals.some((p) => p.status === 'pending')) S.place = 'model';
-  }
+  if (first) await loadBoards();
   if (!S.id || !model(S.id)) S.id = S.cat.models[0]?.id || null;
   if (S.id && S.place === 'model') S.open.add(model(S.id).kind);
   if (S.doc && !S.cat.docs.some((d) => d.id === S.doc)) { S.doc = null; if (S.place === 'doc') S.place = 'research'; }
@@ -173,7 +168,6 @@ async function showBoard(id) {
 function render() {
   nav();
   const main = $('#main');
-  if (S.place === 'review') return main.replaceChildren(...review());
   if (S.place === 'requests') return main.replaceChildren(...requests());
   if (S.place === 'research') return main.replaceChildren(...research());
   if (S.place === 'sound') return main.replaceChildren(...soundScreen());
@@ -197,7 +191,6 @@ function nav() {
     ibtn('search', 'Find a model (⌘K)', () => find(!S.finding), S.finding ? 'on' : ''),
   );
 
-  const waiting = S.cat.proposals.filter((p) => p.status === 'pending').length;
   const ship = shipping();
   const open = S.cat.requests.filter((r) => r.status === 'open' && !ship.has(r.id)).length;
   const place = (key, ic, label, n, onclick) => h('button', { class: 'nav' + (S.place === key || (key === 'research' && S.place === 'doc') ? ' on' : ''), onclick },
@@ -210,7 +203,6 @@ function nav() {
   $('#places').replaceChildren(
     h('button', { class: 'game', title: many ? 'Switch project' : me.project.title, onclick: many ? (e) => popMenu(e.currentTarget, me.projects.map((p) => h('button', { class: p.id === me.project.id ? 'on' : '', onclick: async () => { await window.studio.pickProject(p.id); S.id = null; load(); } }, p.title))) : null },
       h('span', { class: 'mark' }, (me.project.title || '?')[0].toUpperCase()), h('span', { class: 'name' }, me.project.title), many && icon('chevron-down')),
-    place('review', 'inbox', 'To review', waiting, () => go('review')),
     place('requests', 'request', 'Open requests', open, () => go('requests')),
     place('board', 'board', 'Boards', '', () => (S.place === 'board' ? null : showBoard(S.board && S.boards.some((b) => b.id === S.board) ? S.board : S.boards[0]?.id))),
     ...boards,
@@ -290,8 +282,7 @@ function models() {
       h('button', { class: 'nav group', onclick: () => { S.open.has(k.key) ? S.open.delete(k.key) : S.open.add(k.key); models(); } },
         icon(open ? 'chevron-down' : 'chevron-right'), h('span', { class: 'lab' }, k.label), h('span', { class: 'n' }, mine.length)),
       ...(open ? mine.map((m) => h('button', {
-        class: 'nav model' + (S.place === 'model' && S.id === m.id ? ' on' : '') + (pending(m).length ? ' dot' : ''),
-        title: pending(m).length ? 'A proposal is waiting for you' : null,
+        class: 'nav model' + (S.place === 'model' && S.id === m.id ? ' on' : ''),
         'data-id': m.id,
         onclick: () => select(m.id),
       }, h('span', { class: 'lab' }, m.name))) : []));
@@ -299,7 +290,7 @@ function models() {
   if (!any) box.append(h('div', { class: 'models' }, h('div', { class: 'none' }, q ? 'Nothing found' : 'No models yet')));
 }
 
-// ---------- To review ----------
+// ---------- pages ----------
 
 function topbar(left, ...right) {
   return h('header', { class: 'topbar drag' },
@@ -307,113 +298,7 @@ function topbar(left, ...right) {
     left || h('span'), h('div', { class: 'end' }, right));
 }
 
-function review() {
-  const all = [...S.cat.proposals].sort((a, b) => String(b.opened).localeCompare(String(a.opened)));
-  const tabs = {
-    pending: all.filter((p) => p.status === 'pending'),
-    changes: all.filter((p) => p.status === 'changes'),
-    decided: all.filter((p) => p.status === 'approved' || p.status === 'rejected'),
-  };
-  const waiting = tabs.pending;
-  const oldest = waiting[waiting.length - 1];
-  const since = oldest && ago(oldest.opened);
-  const sub = waiting.length
-    ? `${count(waiting.length, 'proposal is', 'proposals are')} waiting for you.${since ? ` The oldest came in ${/ago$/.test(since) ? since : since === 'Yesterday' ? 'yesterday' : `on ${since}`}.` : ''}`
-    : 'Nothing is waiting for you.';
-  const tab = (key, label, showCount) => h('button', { class: 'tab' + (S.tab === key ? ' on' : ''), onclick: () => { S.tab = key; render(); } },
-    label, showCount && tabs[key].length ? h('span', { class: 'n' }, tabs[key].length) : null);
-  const list = tabs[S.tab];
-  const page = h('div', { class: 'page' },
-    h('div', { class: 'page-head' }, h('h1', {}, 'To review'), h('p', {}, sub)),
-    h('div', { class: 'tabs' }, tab('pending', 'Waiting', true), tab('changes', 'Changes asked', true), tab('decided', 'Decided', false)),
-    list.length ? list.map(proposalCard) : h('div', { class: 'blank' }, S.tab === 'pending' ? 'All caught up.' : 'None yet.'));
-  if (S.flash) {
-    const id = S.flash;
-    S.flash = null;
-    requestAnimationFrame(() => {
-      const el = page.querySelector(`[data-proposal="${id}"]`);
-      if (!el) return;
-      el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      el.classList.add('flash');
-      setTimeout(() => el.classList.remove('flash'), 1400);
-    });
-  }
-  return [topbar(null), h('div', { class: 'scroll' }, page)];
-}
-
-const STATUS = { pending: 'Waiting for you', changes: 'Changes asked', approved: 'Approved', rejected: 'Rejected' };
 const isVideo = (n) => /\.(mp4|mov|webm|m4v)$/i.test(n);
-const tagOf = (name) => (/before/i.test(name) ? 'Before' : /after/i.test(name) ? 'After' : null);
-
-// The note's first sentence is the card's title; the rest is its summary.
-function splitNote(note) {
-  const t = String(note || '').trim();
-  const m = t.match(/^(.{8,140}?[.!?])(\s+)([\s\S]+)$/);
-  if (m && !/\n/.test(m[1])) return [m[1].replace(/\.$/, ''), m[3]];
-  const nl = t.indexOf('\n');
-  if (nl > 0 && nl <= 140) return [t.slice(0, nl), t.slice(nl + 1).trim()];
-  return [t, ''];
-}
-
-function proposalCard(p) {
-  const m = model(p.model);
-  const r = p.rounds[p.rounds.length - 1] || { note: '', media: [], mediaInfo: [] };
-  const [title, summary] = splitNote(r.note);
-  const files = r.mediaInfo || [];
-  const pics = files.filter((f) => f.kind === 'image' || f.kind === 'video' || isVideo(f.name));
-  const big = pics.slice(0, 2);
-  const rest = pics.slice(2);
-  const sounds = files.filter((f) => f.kind === 'sound');
-  const docs = files.filter((f) => !pics.includes(f) && !sounds.includes(f));
-  const caption = `${m ? m.name : p.model}${title ? `, ${title.charAt(0).toLowerCase()}${title.slice(1)}` : ''}`;
-  const images = pics.filter((f) => f.kind === 'image');
-  const view = (f) => viewPictures(images.map((x) => ({ url: x.url, name: x.name, tag: tagOf(x.name) })), images.indexOf(f), { title: caption });
-  const req = p.request && S.cat.requests.find((x) => x.id === p.request);
-
-  const ta = h('textarea', { class: 'field', placeholder: 'What should change?' });
-  const askBox = h('div', { class: 'ask-note', hidden: true }, ta,
-    h('div', { class: 'foot' }, h('button', { class: 'btn primary', onclick: () => say('changes') }, 'Send'), h('button', { class: 'btn quiet', onclick: () => { askBox.hidden = true; } }, 'Cancel')));
-  const say = (status) => {
-    const note = ta.value.trim();
-    if (status === 'changes' && !note) { askBox.hidden = false; ta.focus(); return; }
-    // Show the verdict now; the write to the shared project follows behind.
-    p.status = status;
-    p.verdicts.push({ status, note, round: p.rounds.length, at: new Date().toISOString() });
-    render();
-    window.studio.decide(p.id, status, note).then(load, (e) => { alert(clean(e)); load(); });
-  };
-
-  const last = p.verdicts[p.verdicts.length - 1];
-  const earlier = p.status === 'pending' ? p.verdicts : p.verdicts.slice(0, -1);
-  return h('article', { class: 'card', 'data-proposal': p.id },
-    h('div', { class: 'card-head' },
-      h('div', { class: 'card-place' },
-        h('div', { class: 'crumbs' }, h('a', { href: '#', onclick: (e) => { e.preventDefault(); select(p.model); } }, m ? kindLabel(m.kind) : p.model),
-          icon('chevron-right'), h('a', { href: '#', class: 'here', onclick: (e) => { e.preventDefault(); select(p.model); } }, m ? m.name : p.model)),
-        h('span', { class: `status ${p.status === 'pending' ? '' : p.status}` }, STATUS[p.status] || p.status)),
-      title && h('h2', {}, title),
-      h('div', { class: 'byline' },
-        h('span', { class: 'avatar' }, initials(p.by)), h('span', {}, p.by || 'Someone'),
-        h('span', { class: 'when' }, [p.rounds.length > 1 ? `Round ${p.rounds.length}` : null, ago(r.at || p.opened)].filter(Boolean).join(', ')),
-        r.change && (/^https:\/\//.test(r.change)
-          ? h('a', { href: '#', title: r.change, onclick: (e) => { e.preventDefault(); window.studio.link(r.change); } }, 'See the change')
-          : h('span', { class: 'when' }, r.change)))),
-    summary && h('p', { class: 'summary' }, summary),
-    big.length > 0 && h('div', { class: 'pictures' }, big.map((f) => shot(f, { tag: tagOf(f.name), solo: big.length === 1, onopen: () => view(f) }))),
-    rest.length > 0 && h('div', { class: 'more' }, rest.map((f) => shot(f, { thumb: true, onopen: () => view(f) }))),
-    (sounds.length > 0 || docs.length > 0) && h('div', { class: 'sounds' }, sounds.map((f) => soundRow(f)), docs.map((f) => fileRow(f))),
-    earlier.length > 0 && h('div', { class: 'history' }, earlier.map((v) => h('div', {}, `Round ${v.round}: you ${v.status === 'changes' ? 'asked for changes' : v.status === 'approved' ? 'approved it' : 'rejected it'}`, v.note ? `: “${v.note}”` : ''))),
-    p.status !== 'pending' && last && h('div', { class: 'history' },
-      h('div', {}, p.status === 'changes' ? 'Waiting for a new round' : `You ${p.status === 'approved' ? 'approved it' : 'rejected it'} ${ago(last.at).replace(/^Y/, 'y')}`,
-        last.note ? `: “${last.note}”` : '',
-        p.status === 'approved' && req ? (req.status === 'open' ? '. In the game soon.' : req.status === 'done' ? '. In the game.' : `. ${req.status}`) : '')),
-    p.status === 'pending' && h('div', { class: 'foot' },
-      h('button', { class: 'btn primary', onclick: () => say('approved') }, icon('check'), 'Approve'),
-      h('button', { class: 'btn', onclick: () => { askBox.hidden = false; ta.focus(); } }, 'Ask for changes'),
-      h('button', { class: 'btn quiet', onclick: () => say('rejected') }, 'Reject')),
-    p.status === 'pending' && askBox,
-  );
-}
 
 // ---------- media ----------
 
@@ -421,7 +306,7 @@ const clock = (s) => (isFinite(s) ? `${Math.floor(s / 60)}:${String(Math.floor(s
 
 function shot(f, { tag, solo, thumb, onopen, onremove } = {}) {
   const video = f.kind === 'video' || isVideo(f.name);
-  const el = h('div', { class: 'shot' + (solo ? ' solo' : '') + (thumb ? ' thumb' : ''), title: f.name });
+  const el = h('div', { class: 'shot' + (solo ? ' solo' : '') + (thumb ? ' thumb' : ''), title: f.note ? `${f.name}\n${f.note}` : f.name });
   if (video) {
     const v = h('video', { src: f.url, muted: true, loop: true, preload: 'metadata', playsinline: true });
     const time = h('span', {});
@@ -467,7 +352,6 @@ function fileRow(f, onremove) {
 function modelPage() {
   const m = S.id && model(S.id);
   if (!m) return [topbar(null), h('div', { class: 'scroll' }, h('div', { class: 'page narrow' }, h('div', { class: 'blank' }, 'Nothing here yet.')))];
-  const waiting = pending(m);
   const docs = m.propDocs || {};
   const link = (id) => {
     const t = model(id);
@@ -495,11 +379,7 @@ function modelPage() {
       h('div', { class: 'intro' },
         h('h1', {}, m.name),
         m.text && h('p', { class: 'desc' }, m.text),
-        m.risk && h('p', { class: 'risk' }, m.risk),
-        waiting.length > 0 && h('div', { class: 'pending' },
-          h('span', { class: 'status' }, waiting.length === 1 ? '1 proposal waiting' : `${waiting.length} proposals waiting`),
-          h('a', { href: '#', onclick: (e) => { e.preventDefault(); go('review', { tab: 'pending', flash: waiting[waiting.length - 1].id }); } },
-            splitNote(waiting[waiting.length - 1].rounds.at(-1)?.note)[0] || 'See it'))),
+        m.risk && h('p', { class: 'risk' }, m.risk)),
       props.length > 0 && h('div', { class: 'section' }, h('div', { class: 'label' }, 'Properties'), props),
       m.props.mix && h('div', { class: 'section' }, h('div', { class: 'section-head' }, h('span', { class: 'label' }, 'Mix'), h('button', { class: 'btn small', onclick: () => go('sound', { sound: m.id }) }, icon('sound'), 'Open in Sound'))),
       filesSection(m),
@@ -515,7 +395,7 @@ function filesSection(m) {
   // A sound's recordings that belong to a layer show in its Mix instead.
   const sounds = m.assets.filter((a) => a.kind === 'sound' && !(m.props.mix && layerOf(m, a.name)));
   const others = m.assets.filter((a) => !pics.includes(a) && a.kind !== 'sound');
-  const images = pics.filter((a) => a.kind === 'image');
+  const images = pics.filter((a) => a.kind === 'image' && !isVideo(a.name));
   const el = h('div', { class: 'files' },
     h('div', { class: 'section-head' }, h('span', { class: 'label' }, 'Pictures and sounds'),
       h('button', { class: 'btn quiet small', onclick: () => window.studio.pick(m.id).then(load) }, icon('attach'), 'Attach')),

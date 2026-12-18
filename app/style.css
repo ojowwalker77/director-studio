@@ -1,5 +1,5 @@
 /* Studio, as designed in Studio/ (tokens, controls, blocks, screens).
-   Neutral greys, ink type, serif names. Colour only for review status. */
+   Neutral greys, ink type, serif names. */
 :root {
   color-scheme: light dark;
   --canvas: #ededed;
@@ -188,7 +188,6 @@ button { cursor: default; }
 .nav.on .n { color: var(--ink-muted); font-weight: 400; }
 .nav.group .ic { width: 14px; height: 14px; color: var(--ink-faint); }
 .nav.model { height: 30px; padding: 0 10px 0 34px; font-size: 13px; }
-.nav.model.dot .lab::after { content: ''; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--ink-muted); margin-left: 7px; vertical-align: 2px; }
 .nav.add { color: var(--ink-muted); }
 .nav.add .ic { width: 14px; height: 14px; margin-left: -22px; margin-right: 8px; color: var(--ink-faint); }
 
@@ -229,12 +228,6 @@ body.nonav .topbar { padding-left: 84px; }
 .page-head p { margin: 0; font: 14px var(--sans); color: var(--ink-muted); }
 .blank { color: var(--ink-faint); font: 14px var(--sans); padding: 24px 0; }
 
-.tabs { display: flex; align-items: center; gap: 22px; border-bottom: 1px solid var(--line); }
-.tab { display: flex; align-items: center; gap: 6px; padding: 8px 0 10px; margin-bottom: -1px; border: 0; border-bottom: 1.5px solid transparent; background: none; font: 13.5px var(--sans); color: var(--ink-muted); }
-.tab .n { font-size: 12px; color: var(--ink-faint); }
-.tab:hover { color: var(--ink-soft); }
-.tab.on { border-bottom-color: var(--ink); color: var(--ink); font-weight: 500; }
-.tab.on .n { color: var(--ink-muted); font-weight: 400; }
 
 /* ---------- media ---------- */
 .shot { position: relative; flex: 1 1 0; min-width: 0; height: 224px; border-radius: 8px; overflow: hidden; background: var(--sunken); }
@@ -334,28 +327,7 @@ body.nonav .topbar { padding-left: 84px; }
 .sd-save { display: none; align-items: center; gap: 6px; margin-right: 12px; font: 12.5px var(--sans); color: var(--changes); }
 .sd-save.on { display: flex; }
 
-/* ---------- proposal card ---------- */
-.card { display: flex; flex-direction: column; gap: 16px; padding: 18px 20px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
-.card.flash { box-shadow: 0 0 0 2px var(--line-strong); }
-.card-head { display: flex; flex-direction: column; gap: 6px; }
-.card-place { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.card-place .crumbs { font-size: 12.5px; }
-.card-place .crumbs .here { color: var(--ink-muted); }
-.card h2 { margin: 0; font: 400 20px/1.3 var(--serif); color: var(--ink); }
-.byline { display: flex; align-items: center; gap: 8px; font: 13px var(--sans); color: var(--ink-soft); min-width: 0; }
-.byline .avatar { width: 20px; height: 20px; font-size: 9px; }
-.byline .when { color: var(--ink-faint); }
-.byline a { color: var(--ink-faint); text-decoration: underline; text-underline-offset: 2px; }
-.byline a:hover { color: var(--ink-soft); }
-.summary { margin: 0; font: 14px/1.5 var(--sans); color: var(--ink-soft); white-space: pre-wrap; }
-.pictures { display: flex; gap: 8px; }
-.pictures .shot.solo { height: 380px; }
-.more { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.more .label { color: var(--ink-muted); font-size: 12.5px; }
 .sounds { display: flex; flex-direction: column; gap: 8px; }
-.history { display: flex; flex-direction: column; gap: 2px; font: 12.5px var(--sans); color: var(--ink-muted); }
-.foot { display: flex; align-items: center; gap: 8px; padding-top: 4px; flex-wrap: wrap; }
-.ask-note { width: 100%; display: flex; flex-direction: column; gap: 8px; }
 textarea.field {
   width: 100%; resize: none; min-height: 64px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px;
   background: var(--surface); outline: none; font: 14px/1.5 var(--sans); color: var(--ink); field-sizing: content; max-height: 240px;
@@ -368,9 +340,6 @@ textarea.field::placeholder { color: var(--ink-faint); }
 .intro h1 { margin: 0; font: 400 32px/1.2 var(--serif); color: var(--ink); }
 .intro .desc { margin: 0; font: 16px/1.6 var(--serif); color: var(--ink-soft); }
 .intro .risk { margin: 0; font: 15px/1.6 var(--serif); color: var(--ink-muted); }
-.pending { display: flex; align-items: center; gap: 10px; padding-top: 4px; }
-.pending a { font: 13px var(--sans); color: var(--ink-muted); text-decoration: underline; text-underline-offset: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pending a:hover { color: var(--ink); }
 .section { display: flex; flex-direction: column; }
 .section > .label { padding-bottom: 10px; }
 .section-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; }
