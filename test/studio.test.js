@@ -173,3 +173,37 @@ test('boards: create, add pasted and dropped media, save, read from the CLI', ()
   assert.ok(fs.existsSync(got.items[1].path));
   assert.equal(got.items[2].text, 'less green');
 });
+
+test('source: the lines that define a model, and saving an edit to them', () => {
+  const source = require('../src/source');
+  const { cfg } = repos();
+  const c = build(cfg);
+  const get = (id) => c.models.find((m) => m.id === id);
+
+  const card = source.spans(get('card:quiet_feet'), cfg);
+  assert.equal(card.length, 1);
+  assert.match(card[0].text, /^\s*\(\n\s*id: "quiet_feet",/);
+  assert.match(card[0].text, /\),$/);
+
+  // A one-line entry is just that line, not the list around it.
+  const ev = source.spans(get('event:lightning_strike'), cfg);
+  assert.equal(ev.length, 1);
+  assert.equal(ev[0].start, ev[0].end);
+
+  const rock = source.spans(get('rock:sandstone'), cfg);
+  assert.match(rock[0].text, /\/\/\/.*\n\s*Sandstone,/);
+  const talus = rock.find((s) => s.label === 'talus');
+  assert.match(talus.text, /Rock::Sandstone => [\d.]+,/);
+
+  const oak = source.spans(get('plant:oak'), cfg);
+  assert.equal(oak.length, 2);
+  assert.match(oak[1].text, /name: "oak"/);
+  assert.match(source.spans(get('weather:lightning_strike'), cfg)[0].text, /LightningStrike \{/);
+
+  // Save writes the new lines in place; a stale span is refused.
+  const saved = source.save(talus, talus.text.replace(/=> [\d.]+/, '=> 9.9'));
+  assert.equal(build(cfg).models.find((m) => m.id === 'rock:sandstone').props.talus, 9.9);
+  assert.throws(() => source.save(talus, talus.text), /changed since you opened it/);
+  const two = source.save(saved, saved.text + '\n// note');
+  assert.equal(two.end, saved.end + 1);
+});
