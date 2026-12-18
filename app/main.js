@@ -1,7 +1,7 @@
 // The Electron shell: one window, the catalog, and a watch on the game repos so
 // the app follows every git pull and every agent's change.
 
-const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, nativeTheme } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
@@ -51,7 +51,8 @@ function createWindow() {
     height: 820,
     minWidth: 900,
     minHeight: 560,
-    backgroundColor: '#f4f1ea',
+    // Follows the system's light or dark mode; the page's colours do the same.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#1d1d1c' : '#f6f5f2',
     titleBarStyle: 'hiddenInset',
     trafficLightPosition: { x: 16, y: 16 },
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false },
