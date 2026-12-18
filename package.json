@@ -15,8 +15,10 @@
     "node": ">=20"
   },
   "devDependencies": {
-    "@supabase/supabase-js": "^2.120.1",
     "electron": "45.8.2",
     "supabase": "^2.122.1"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1"
   }
 }
