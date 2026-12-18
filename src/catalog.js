@@ -15,6 +15,7 @@ const KINDS = [
   { key: 'rule', label: 'Rules', group: 'Card game' },
   { key: 'rock', label: 'Rocks', group: 'World' },
   { key: 'plant', label: 'Plants', group: 'World' },
+  { key: 'animal', label: 'Animals', group: 'World' },
   { key: 'water', label: 'Water', group: 'World' },
   { key: 'weather', label: 'Weather events', group: 'World' },
   { key: 'sound', label: 'Sounds', group: 'World' },
@@ -147,6 +148,23 @@ function worldEngine(root, errors) {
     models.push({ id: `plant:${key}`, kind: 'plant', key, name: humanize(v.variant), text: v.doc, props: row, propDocs: traitDocs, links: [], source: src(plantFile) });
   });
 
+  });
+
+  // Animals: one model per herd species in herds.rs (enum Species, table TRAITS), read the way
+  // plants are.
+  part('animals', () => {
+  const herdFile = path.join(root, 'crates/we-world/src/life/herds.rs');
+  if (!fs.existsSync(herdFile)) return;
+  const herdSrc = read(herdFile);
+  const species = rust.readEnum(herdSrc, 'Species');
+  const traits = rust.readTable(herdSrc, 'TRAITS');
+  const traitDocs = rust.readFieldDocs(herdSrc, 'SpeciesTraits');
+  species.variants.forEach((v, i) => {
+    const row = { ...(traits[i] || {}) };
+    const key = row.name || v.key;
+    delete row.name;
+    models.push({ id: `animal:${key}`, kind: 'animal', key, name: humanize(v.variant), text: v.doc, props: row, propDocs: traitDocs, links: [], source: src(herdFile) });
+  });
   });
 
   part('water', () => {
