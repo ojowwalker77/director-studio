@@ -270,29 +270,69 @@ body.nonav .topbar { padding-left: 84px; }
 .sound:hover .x { display: inline-flex; }
 .sound.doc .play .ic { width: 16px; height: 16px; }
 
-/* ---------- a sound's mix ---------- */
-.mix { gap: 20px; }
-.mix > .section-head { padding-bottom: 0; }
-.mix-about, .mix .air { margin: 0; font: 13.5px/1.5 var(--sans); color: var(--ink-muted); }
-.mix-about a { color: var(--ink-soft); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; }
-.mix-group { display: flex; flex-direction: column; }
-.mix-group > .label { padding-bottom: 6px; }
-.prop .v.slide { display: flex; align-items: center; gap: 12px; }
-.prop .v.slide input { flex: 1; min-width: 0; accent-color: var(--ink-soft); }
-.prop .v.slide .n { width: 44px; text-align: right; font: 12.5px var(--mono); color: var(--ink-muted); }
-.mix-layers { display: flex; flex-direction: column; }
-.mix-layer { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); border-radius: 0; transition: background .12s; }
-.mix-layer:first-child { border-top: 1px solid var(--line); }
-.mix-layer.over { background: var(--sunken); box-shadow: 0 0 0 8px var(--sunken); }
-.mix-layer-head { display: flex; align-items: center; gap: 12px; }
-.mix-layer-head b { width: 200px; flex: none; font: 500 12.5px var(--mono); color: var(--ink); }
-.mix-layer-head .meter { flex: 1; height: 4px; border-radius: 2px; background: var(--sunken); overflow: hidden; }
-.mix-layer-head .meter i { display: block; height: 100%; background: var(--ink-soft); border-radius: 2px; transition: width .08s; }
-.mix-layer-head .now { width: 170px; text-align: right; font: 12px var(--sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
-.mix-layer.off .mix-layer-head b, .mix-layer.off .now { color: var(--ink-faint); }
-.mix-layer-means { font: 13px/1.45 var(--sans); color: var(--ink-soft); }
-.mix-layer-means .hint { color: var(--ink-faint); }
-.mix-layer .sounds { padding-top: 4px; }
+/* ---------- Sound: a sound's layers along one value of the world ---------- */
+.sd { position: relative; flex: 1; min-height: 0; display: flex; background: var(--sunken); border-top: 1px solid var(--line); }
+.sd-scroll { flex: 1; min-width: 0; overflow-y: auto; padding: 28px 300px 96px 40px; }
+.sd-head { display: flex; flex-direction: column; gap: 6px; padding-bottom: 22px; max-width: 640px; }
+.sd-head h1 { margin: 0; font: 400 30px/1.2 var(--serif); color: var(--ink); }
+.sd-head p { margin: 0; font: 15px/1.55 var(--serif); color: var(--ink-muted); }
+.sd-sheet { display: flex; flex-direction: column; gap: 8px; }
+.sd-axis { position: relative; height: 26px; margin-left: 161px; margin-right: 81px; }
+.sd-ruler { position: absolute; inset: 0; cursor: ew-resize; }
+.sd-ruler span { position: absolute; top: 4px; transform: translateX(-50%); font: 11px var(--sans); color: var(--ink-faint); font-variant-numeric: tabular-nums; pointer-events: none; }
+.sd-cursor { position: absolute; top: 0; height: 26px; width: 0; pointer-events: none; }
+.sd-cursor span { position: absolute; top: 0; transform: translateX(-50%); padding: 2px 8px; border-radius: 10px; background: var(--ink); color: var(--on-ink); font: 500 11px var(--sans); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sd-card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; transition: opacity .15s, box-shadow .15s; }
+.sd-card.quiet { opacity: .55; }
+.sd-card.quiet:hover, .sd-card.open { opacity: 1; }
+.sd-card.over { box-shadow: 0 0 0 2px var(--line-strong); }
+.sd-row { display: grid; grid-template-columns: 160px 1fr 80px; align-items: stretch; height: 64px; }
+.sd-name { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 14px 0 16px; cursor: default; }
+.sd-name b { font: 500 13.5px var(--sans); color: var(--ink); }
+.sd-name > span { font: 12px var(--sans); color: var(--ink-faint); }
+.sd-ms { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); display: none; gap: 2px; }
+.sd-card:hover .sd-ms, .sd-ms:has(.on) { display: flex; }
+.sd-ms button { width: 20px; height: 20px; border: 0; border-radius: 5px; background: var(--sunken); font: 600 10px var(--sans); color: var(--ink-muted); }
+.sd-ms button:hover { background: var(--hover); color: var(--ink); }
+.sd-ms button.on { background: var(--ink); color: var(--on-ink); }
+.sd-lane { position: relative; margin: 6px 0; border-radius: 6px; background: var(--sunken); }
+.sd-lane .now { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 1px solid var(--ink-faint); pointer-events: none; }
+.sd-lane canvas, .sd-lane svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sd-lane canvas { color: var(--line-strong); }
+.sd-lane svg { overflow: visible; }
+.sd-lane .line { fill: none; stroke: var(--ink-soft); stroke-width: 1.5; stroke-linejoin: round; }
+.sd-lane .fill { fill: var(--ink); opacity: .04; }
+.sd-lane circle { fill: var(--surface); stroke: var(--ink-soft); stroke-width: 1.5; cursor: grab; }
+.sd-lane circle:hover { fill: var(--ink); }
+.sd-lane.flat .line { stroke: var(--line-strong); stroke-dasharray: 2 4; }
+.sd-lane.flat .fill { opacity: 0; }
+.sd-out { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 6px; padding: 0 14px 0 10px; }
+.sd-level { white-space: nowrap; font: 12px var(--sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; }
+.sd-meter { width: 40px; height: 3px; border-radius: 2px; background: var(--sunken); overflow: hidden; }
+.sd-meter i { display: block; width: 0; height: 100%; background: var(--approved); }
+.sd-takes { display: flex; flex-direction: column; gap: 10px; padding: 4px 16px 16px 16px; border-top: 1px solid var(--line); }
+.sd-takes p { margin: 10px 0 0; font: 13.5px/1.5 var(--sans); color: var(--ink-muted); }
+.sd-drop { padding: 16px; border: 1px dashed var(--line-strong); border-radius: 8px; font: 13px var(--sans); color: var(--ink-faint); text-align: center; }
+.sd-world { position: absolute; top: 20px; right: 20px; width: 248px; max-height: calc(100% - 120px); overflow-y: auto; padding: 6px 14px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: 0 4px 14px rgba(0, 0, 0, .06); }
+.sd-group { padding: 12px 0 4px; font: 12px var(--sans); color: var(--ink-faint); }
+.sd-param { display: grid; grid-template-columns: 74px 1fr 34px; align-items: center; gap: 8px; height: 28px; }
+.sd-param .k { font: 12.5px var(--sans); color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sd-param.on .k { color: var(--ink); font-weight: 500; }
+.sd-param input { width: 100%; height: 16px; accent-color: var(--ink-soft); }
+.sd-param .n { text-align: right; font: 11.5px var(--sans); color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.sd-tools { left: calc(50% - 134px); }
+.sd-tools .zoom.on { color: var(--ink); }
+.sd-pick { display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none; font: 12.5px var(--sans); color: var(--ink-muted); }
+.sd-pick b { font-weight: 500; color: var(--ink); }
+.sd-pick .ic { width: 12px; height: 12px; color: var(--ink-faint); }
+.sd-pick:hover { background: var(--hover); }
+.sd-seg { display: flex; padding: 2px; border-radius: 8px; background: var(--sunken); }
+.sd-seg button { height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: none; font: 12.5px var(--sans); color: var(--ink-muted); }
+.sd-seg button.on { background: var(--surface); color: var(--ink); font-weight: 500; box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.sd-reading { font: 12.5px var(--sans); color: var(--ink-muted); font-variant-numeric: tabular-nums; margin-right: 8px; }
+.sd-reading.off { color: var(--ink-faint); }
+.sd-save { display: none; align-items: center; gap: 6px; margin-right: 12px; font: 12.5px var(--sans); color: var(--changes); }
+.sd-save.on { display: flex; }
 
 /* ---------- proposal card ---------- */
 .card { display: flex; flex-direction: column; gap: 16px; padding: 18px 20px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
