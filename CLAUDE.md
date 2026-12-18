@@ -25,6 +25,13 @@ After a PR that changes a game model merges, publish the models again:
 prints (MCP `execute_sql`, or `npx supabase db query --linked -f <file>` in a
 linked checkout). Boards still live in `library/` for now.
 
+## Research docs
+
+The Research shelf in Studio reads the `docs` table. To add or update docs, write
+Markdown files that open with a `---json` block (title, shelf, kind doc|arc|note,
+date, summary, tags, source_url) and run
+`node bin/publish-docs.js <folder> --project godbox`. Docs are matched by file name.
+
 ## Proposing a look
 
 The games draw their art in code. When you change how something looks or sounds
