@@ -13,6 +13,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { connect } = require('../src/cloud');
+const { sessionFile: defaultSession, fileStorage } = require('../src/session');
 const { config } = require('../src/config');
 const { assetKind, slug } = require('../src/catalog');
 
@@ -24,7 +25,7 @@ if (!project) {
   console.error('Usage: import-library.js --project <short-name> [--session <file>] [--dry-run]');
   process.exit(1);
 }
-const sessionFile = opt('session') || path.join(os.homedir(), 'Library', 'Application Support', 'director-studio', 'session.json');
+const sessionFile = opt('session') || defaultSession();
 const cfg = config();
 const lib = cfg.libraryDir;
 const TYPES = {
@@ -36,9 +37,9 @@ const TYPES = {
 const type = (f) => TYPES[path.extname(f).toLowerCase()] || 'application/octet-stream';
 
 (async () => {
-  const cloud = connect({ ...cfg, sessionFile });
+  const cloud = connect({ ...cfg, storage: fileStorage(sessionFile) });
   const me = await cloud.me();
-  if (!me) throw new Error(`Not signed in. Open Studio and sign in first (session file: ${sessionFile}).`);
+  if (!me) throw new Error(`Not signed in. Run `studio login` first (session file: ${sessionFile}).`);
   const member = me.projects.find((p) => p.id === project);
   if (!member) throw new Error(`You are not a member of ${project}.`);
   const by = member.name || me.email;

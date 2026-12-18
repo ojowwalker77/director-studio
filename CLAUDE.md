@@ -4,8 +4,10 @@ The director attaches files and writes notes on game models in Studio. Each one
 is a request for you. They live in Supabase (project `studio-app`, schema in
 `supabase/migrations`). Each game is a project there; Godbox's is `godbox`.
 
-The CLI reaches Supabase on its own: on a computer where someone signed in to
-Studio it acts through that saved sign-in; elsewhere it uses
+Studio itself is a static web app (`app/` + `web/studio.js`, built into `dist/`
+by `npm run build`, hosted on Cloudflare Pages); it talks to Supabase from the
+browser. The CLI reaches Supabase on its own: on a computer where someone ran
+`studio login` it acts through that sign-in; elsewhere it uses
 `SUPABASE_SECRET_KEY` (environment or `.env.local`). Pass `--project godbox`
 (or set `STUDIO_PROJECT=godbox`). With the Supabase MCP you can do the same in
 SQL (`requests`, `files`, `models` tables; every query names its project).

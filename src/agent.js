@@ -9,9 +9,9 @@
 const fs = require('fs');
 const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
-const os = require('os');
 const { config, root } = require('./config');
 const { connect } = require('./cloud');
+const { sessionFile, fileStorage } = require('./session');
 
 const BUCKET = 'studio';
 
@@ -25,25 +25,16 @@ function secret() {
   return null;
 }
 
-// Studio's saved sign-in on this computer (macOS, Linux, Windows).
-function sessionFile() {
-  if (process.env.STUDIO_SESSION) return process.env.STUDIO_SESSION;
-  const base = process.platform === 'darwin' ? path.join(os.homedir(), 'Library', 'Application Support')
-    : process.platform === 'win32' ? process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')
-      : process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
-  return path.join(base, 'director-studio', 'session.json');
-}
-
 async function client() {
   const f = sessionFile();
   if (fs.existsSync(f)) {
-    const c = connect({ ...config(), sessionFile: f });
+    const c = connect({ ...config(), storage: fileStorage(f) });
     const { data } = await c.db.auth.getSession();
     if (data.session) return { db: c.db, as: data.session.user.email };
   }
   const key = secret();
   if (key) return { db: createClient(config().supabaseUrl, key, { auth: { persistSession: false, autoRefreshToken: false } }), as: 'secret key' };
-  throw new Error('No way into Supabase here: sign in to Studio on this computer, or set SUPABASE_SECRET_KEY (environment or .env.local).');
+  throw new Error('No way into Supabase here: run `studio login` on this computer, or set SUPABASE_SECRET_KEY (environment or .env.local).');
 }
 
 const MIME = {

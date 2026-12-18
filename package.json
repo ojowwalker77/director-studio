@@ -2,20 +2,20 @@
   "name": "director-studio",
   "version": "0.1.0",
   "private": true,
-  "description": "See every model the games define, their props, links and assets, and leave requests for agents.",
-  "main": "app/main.js",
+  "description": "See every model the games define, their props, links and assets, and leave requests for agents. Runs in the browser.",
   "bin": {
     "studio": "bin/studio.js"
   },
   "scripts": {
-    "start": "electron .",
+    "build": "node bin/build-web.js",
+    "start": "node bin/build-web.js && node bin/serve.js",
     "test": "node --test test/*.test.js"
   },
   "engines": {
     "node": ">=20"
   },
   "devDependencies": {
-    "electron": "45.8.2",
+    "esbuild": "^0.28.2",
     "supabase": "^2.122.1"
   },
   "dependencies": {

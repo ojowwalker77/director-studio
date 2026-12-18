@@ -15,8 +15,10 @@ const HELP = `studio: game models, their props, links and assets
   studio show <id>                     one model: props, links, assets, requests
   studio gaps                          asset coverage per kind
   Requests and added work live in Supabase: add --project <name> (or set
-  STUDIO_PROJECT). The CLI acts through Studio's saved sign-in on this
-  computer, or SUPABASE_SECRET_KEY (environment or .env.local).
+  STUDIO_PROJECT). The CLI acts through your sign-in on this computer
+  (studio login), or SUPABASE_SECRET_KEY (environment or .env.local).
+  studio login [--email E]             sign in once on this computer (asks for the password)
+  studio logout                        forget that sign-in
   studio todo                          open requests from the director
   studio note <id> <text>              ask for something in words (opens a request)
   studio done <request..> [--how T]    mark requests done, saying what changed
@@ -51,6 +53,14 @@ function args(argv) {
   return { pos, flags };
 }
 
+// A line typed at the terminal; hidden for a password.
+function ask(q, hidden = false) {
+  const readline = require('readline');
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+  if (hidden) rl._writeToOutput = (s) => { if (s.startsWith(q)) process.stdout.write(q); };
+  return new Promise((resolve) => rl.question(q, (a) => { rl.close(); if (hidden) process.stdout.write('\n'); resolve(a); }));
+}
+
 async function main(argv) {
   const { pos, flags } = args(argv);
   const project = flags.project || process.env.STUDIO_PROJECT;
@@ -66,6 +76,21 @@ async function main(argv) {
   const reqLine = (r) => `${r.id}  ${r.status.padEnd(7)} ${r.model}  ${r.slot}${r.file ? '  ' + r.file : ''}${r.note ? '  “' + r.note + '”' : ''}`;
 
   switch (pos[0]) {
+    case 'login': {
+      const { connect } = require('../src/cloud');
+      const { sessionFile, fileStorage } = require('../src/session');
+      const email = flags.email || await ask('Email: ');
+      const password = process.env.STUDIO_PASSWORD || await ask('Password: ', true);
+      const c = connect({ ...cfg, storage: fileStorage(sessionFile()) });
+      const me = await c.signIn(email.trim(), password);
+      return out(me, (d) => `Signed in as ${d.email} (${d.projects.map((p) => `${p.id}: ${p.role}`).join(', ') || 'no projects'}). Saved in ${sessionFile()}`);
+    }
+    case 'logout': {
+      const { connect } = require('../src/cloud');
+      const { sessionFile, fileStorage } = require('../src/session');
+      await connect({ ...cfg, storage: fileStorage(sessionFile()) }).signOut();
+      return out({ ok: true }, () => 'Signed out.');
+    }
     case 'kinds': {
       const c = cat();
       const rows = KINDS.map((k) => ({ ...k, count: c.models.filter((m) => m.kind === k.key).length }));

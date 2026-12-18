@@ -1,6 +1,6 @@
 # Director Studio
 
-A desktop app for looking after a game's creative side. It lists every model the
+A web app for looking after a game's creative side. It lists every model the
 games define (cards, world numbers, events, rocks, plants, weather), with their
 props and the links between them, and lets you attach images, sounds, 3D models
 and docs to each one. Every file you attach, and every note you write, becomes a
@@ -10,11 +10,11 @@ Shared data lives in one Supabase project, so everyone signed in sees the same
 models. One Supabase project serves many games: each game is a project row with
 its own members, kinds and models (see `supabase/migrations`). Files attached to
 models, notes, requests, proposals, boards and research docs live there too, so
-everyone sees them. Studio keeps a copy on disk and Supabase tells it what changed.
+everyone sees them. Studio keeps a copy in the browser (IndexedDB) and Supabase
+tells it what changed.
 The old local `library/` folder is read only by `bin/import-library.js`, once.
 
-To move an old local `library/` up once (acts as you, through Studio's saved
-sign-in): `node bin/import-library.js --project godbox` (`--dry-run` first).
+To move an old local `library/` up once (acts as you, through `studio login`): `node bin/import-library.js --project godbox` (`--dry-run` first).
 
 ## Shared data (Supabase)
 
@@ -30,28 +30,37 @@ Models are published from the game repos by an agent after a game PR merges:
 Schema changes go in `supabase/migrations` (`npx supabase migration new <name>`)
 and reach the hosted project with `npx supabase db push`.
 
-Without the game repos on your computer, the Code section shows the published
-lines read-only. With them, it edits the files as before.
+The Code section shows the lines published with the models, read-only, and
+opens the file on GitHub, where changes go through a PR.
 
 ## Run it
 
-Clone this repo next to the game repos:
+Studio is a static site: plain pages in `app/`, the Elyx icons in
+`Studio/resources`, and `web/studio.js`, which talks to Supabase from the
+browser. `npm run build` bundles them into `dist/`.
 
-    ~/dev/card-game
-    ~/dev/world-engine
-    ~/dev/director-studio
-
-Then:
-
-    cd ~/dev/director-studio
     npm install
-    npm start
+    npm start          # builds, then serves dist/ on http://localhost:5173
 
-Other locations: set `STUDIO_CARD_GAME`, `STUDIO_WORLD_ENGINE` and `STUDIO_LIBRARY`.
+Pictures, clips and sounds in the private `studio` bucket load from signed URLs
+(a week long, reused while they last, so the browser's cache keeps them).
+
+### Hosting (Cloudflare Pages)
+
+Connect the repo in Cloudflare Pages with build command `npm run build` and
+output directory `dist`. Every push to `main` deploys. The sign-in redirect URLs
+for `*.pages.dev` are in `supabase/config.toml` (`npx supabase config push`).
 
 ## The CLI
 
+The CLI reads the game repos beside this one (`~/dev/card-game`,
+`~/dev/world-engine`; or `STUDIO_CARD_GAME`, `STUDIO_WORLD_ENGINE`) and
+reaches Supabase through `studio login` on that computer, or
+`SUPABASE_SECRET_KEY`.
+
     node bin/studio.js            # or `npm link` once, then `studio`
+
+    studio login                         sign in once on this computer
 
     studio kinds                         kinds of model and how many of each
     studio list [kind] [--missing SLOT]  models, optionally only those without an image|sound|model|doc
@@ -86,10 +95,8 @@ to remove, ⌘Z to undo. Agents read boards with `studio boards --project godbox
 
 At the foot of each model, a folded **Code** section shows the lines of game
 source that define it: a card's block in the RON file, a rock's doc line and
-each of its `Rock::X => value` arms, a plant's variant and traits row. Edit them
-in place and Save (⌘S) to write straight to the game repo file; Esc or Revert
-throws the edit away. If the file changed since you opened it, the save is
-refused rather than merged.
+each of its `Rock::X => value` arms, a plant's variant and traits row, as
+published with the models. Click the file's path to open it on GitHub.
 
 ## Where things live
 

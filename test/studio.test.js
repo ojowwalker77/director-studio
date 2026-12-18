@@ -192,7 +192,7 @@ test('water: one model per kind of water, with its doc line and source', () => {
 });
 
 test('cache: first sync takes everything, later ones only changes and tombstones', async () => {
-  const { createCache } = require('../src/cache');
+  const { fileCache: createCache } = require('../src/file-cache');
   const os = require('os');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cache-'));
   const data = {
@@ -251,7 +251,7 @@ test('cache: first sync takes everything, later ones only changes and tombstones
 test('boards in the cloud: a save writes only what changed', async () => {
   const { connect } = require('../src/cloud');
   const os = require('os');
-  const c = connect({ supabaseUrl: 'https://example.supabase.co', supabaseKey: 'sb_publishable_x', sessionFile: path.join(fs.mkdtempSync(path.join(os.tmpdir(), 's-')), 's.json') });
+  const c = connect({ supabaseUrl: 'https://example.supabase.co', supabaseKey: 'sb_publishable_x', storage: require('../src/session').fileStorage(path.join(fs.mkdtempSync(path.join(os.tmpdir(), 's-')), 's.json')) });
   const calls = [];
   c.db.from = (t) => {
     const q = { op: null, arg: null };
@@ -319,4 +319,33 @@ test('views: one model per Godot scene, text from its script', () => {
   assert.equal(v.kind, 'view');
   assert.match(v.text, /look target/);
   assert.equal(v.source.file, 'godot/corner/corner.gd');
+});
+
+test('web: shape uses the address it is given, decorate needs no files', () => {
+  const { connect } = require('../src/cloud');
+  const { decorate } = require('../src/decorate');
+  const c = connect({ supabaseUrl: 'https://example.supabase.co', supabaseKey: 'sb_publishable_x', storage: { getItem: () => null, setItem() {}, removeItem() {} } });
+  const T = '2026-01-01';
+  const rows = {
+    kinds: [{ key: 'rock', label: 'Rocks', group: 'World', repo: 'world-engine', position: 0 }],
+    models: [{ id: 'rock:a', kind: 'rock', key: 'a', name: 'A', text: '', props: {}, links: [{ rel: 'x', to: 'rock:b' }] }],
+    files: [{ id: 'f', model: 'rock:a', slot: 'image', path: 'g/models/rock/a/s.png', name: 's.png', created_at: T }],
+    requests: [], proposals: [], proposal_rounds: [], verdicts: [], docs: [], boards: [], board_items: [],
+  };
+  const s = c.shape(rows, (p) => `https://signed/${p}`);
+  assert.equal(s.assets[0].url, 'https://signed/g/models/rock/a/s.png');
+  const cat = decorate({ kinds: s.kinds, models: s.models, assets: s.assets, requests: s.requests, proposals: s.proposals });
+  assert.equal(cat.models[0].props.has_image, true);
+  assert.equal(cat.models[0].assets.length, 1);
+  assert.equal(cat.models[0].links[0].missing, true);
+});
+
+test('web: the browser build bundles without Node modules', () => {
+  execFileSync(process.execPath, [path.join(__dirname, '..', 'bin', 'build-web.js')], { stdio: 'pipe' });
+  const dist = path.join(__dirname, '..', 'dist');
+  const html = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+  assert.match(html, /<script src="studio.js"><\/script>/);
+  assert.doesNotMatch(html, /%SUPABASE/);
+  assert.ok(fs.existsSync(path.join(dist, 'Studio/resources/assets/icons')));
+  assert.ok(fs.statSync(path.join(dist, 'studio.js')).size > 10000);
 });

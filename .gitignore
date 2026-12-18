@@ -6,3 +6,4 @@ out/
 supabase/.temp/
 .env.local
 .env
+dist/

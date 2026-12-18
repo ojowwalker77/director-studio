@@ -5,10 +5,10 @@
 // (tombstones). While it runs, live changes arrive over Realtime with the
 // changed row in them, so nothing is fetched again.
 //
-// The copy is one JSON file per project in the app's data folder.
-
-const fs = require('fs');
-const path = require('path');
+// Where the copy is kept is up to the caller: persist.read(project) gives the
+// saved copy (or a promise of it, as IndexedDB does in the browser) and
+// persist.write(project, copy) keeps one. src/file-cache.js keeps it in a JSON
+// file per project, for Node.
 
 // Each table and how its rows are keyed (the same key tombstones carry).
 const TABLES = {
@@ -30,20 +30,24 @@ const SHAPE = Object.keys(TABLES).join(',');
 const OVERLAP_MS = 2 * 60 * 1000;
 const PAGE = 1000;
 
-function createCache({ db, dir }) {
+function createCache({ db, persist }) {
   const projects = new Map(); // project -> { syncedAt, rows: { table: Map } }
   const timers = new Map();
 
-  const file = (project) => path.join(dir, `${project}.json`);
-
   function get(project) {
     if (projects.has(project)) return projects.get(project);
-    let saved = null;
-    try {
-      saved = JSON.parse(fs.readFileSync(file(project), 'utf8'));
-    } catch {
-      // No copy yet: the first sync fetches everything.
-    }
+    const saved = persist.read(project);
+    if (saved && typeof saved.then === 'function') throw new Error(`Open the cache for ${project} first.`);
+    return init(project, saved);
+  }
+
+  // Reads the saved copy, however long that takes. Call before the first look.
+  async function open(project) {
+    if (!projects.has(project)) init(project, await persist.read(project));
+  }
+
+  // No saved copy (null): the first sync fetches everything.
+  function init(project, saved) {
     // A copy made before a table was added has none of that table's old rows:
     // fetch everything again rather than only what changed.
     const same = saved?.tables === SHAPE;
@@ -59,10 +63,7 @@ function createCache({ db, dir }) {
       const s = get(project);
       const rows = {};
       for (const t of Object.keys(TABLES)) rows[t] = [...s.rows[t].values()];
-      fs.mkdirSync(dir, { recursive: true });
-      const tmp = `${file(project)}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ tables: SHAPE, syncedAt: s.syncedAt, rows }));
-      fs.renameSync(tmp, file(project));
+      Promise.resolve(persist.write(project, { tables: SHAPE, syncedAt: s.syncedAt, rows })).catch(() => {});
     }, 500));
   }
 
@@ -80,6 +81,7 @@ function createCache({ db, dir }) {
 
   // Brings the copy up to date. Returns how many rows changed.
   async function sync(project) {
+    await open(project);
     const s = get(project);
     const started = new Date();
     const since = s.syncedAt ? new Date(new Date(s.syncedAt).getTime() - OVERLAP_MS).toISOString() : null;
@@ -128,14 +130,11 @@ function createCache({ db, dir }) {
 
   function forget(project) {
     projects.delete(project);
-    try {
-      fs.unlinkSync(file(project));
-    } catch {
-      // Nothing saved.
-    }
+    clearTimeout(timers.get(project));
+    return persist.remove && persist.remove(project);
   }
 
-  return { sync, apply, rows, hasCopy, forget, tables: [...Object.keys(TABLES), 'tombstones'] };
+  return { open, sync, apply, rows, hasCopy, forget, tables: [...Object.keys(TABLES), 'tombstones'] };
 }
 
 module.exports = { createCache, TABLES };
