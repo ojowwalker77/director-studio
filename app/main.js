@@ -78,7 +78,7 @@ async function catalog() {
 
 // studio-media://m/<path in the bucket>: a stored picture, clip or sound,
 // downloaded once and then read from disk. Stored files never change in place.
-protocol.registerSchemesAsPrivileged([{ scheme: 'studio-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: 'studio-media', privileges: { standard: true, secure: true, stream: true, supportFetchAPI: true, corsEnabled: true } }]);
 function serveMedia() {
   protocol.handle('studio-media', async (req) => {
     const rel = new URL(req.url).pathname.split('/').filter(Boolean).map(decodeURIComponent).join('/');
@@ -94,7 +94,10 @@ function serveMedia() {
         return new Response(String(err.message || err), { status: 404 });
       }
     }
-    return net.fetch(pathToFileURL(out).href, { headers: req.headers });
+    const res = await net.fetch(pathToFileURL(out).href, { headers: req.headers });
+    const headers = new Headers(res.headers);
+    headers.set('Access-Control-Allow-Origin', '*'); // so the page can fetch() media, not only show it
+    return new Response(res.body, { status: res.status, headers });
   });
 }
 
