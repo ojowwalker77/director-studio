@@ -500,7 +500,7 @@ function modelPage() {
           h('a', { href: '#', onclick: (e) => { e.preventDefault(); go('review', { tab: 'pending', flash: waiting[waiting.length - 1].id }); } },
             splitNote(waiting[waiting.length - 1].rounds.at(-1)?.note)[0] || 'See it'))),
       props.length > 0 && h('div', { class: 'section' }, h('div', { class: 'label' }, 'Properties'), props),
-      m.props.mix && mixSection(m),
+      m.props.mix && h('div', { class: 'section' }, h('div', { class: 'section-head' }, h('span', { class: 'label' }, 'Mix'), h('button', { class: 'btn small', onclick: () => go('sound', { sound: m.id }) }, icon('sound'), 'Open in Sound'))),
       filesSection(m),
       m.source && codeSection(m),
       notesSection(m),
