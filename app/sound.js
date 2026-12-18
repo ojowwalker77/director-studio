@@ -64,6 +64,8 @@ function mixSection(m) {
     return { key: l.key, el, bar, now };
   });
 
+  // The research doc on where to get recordings, tagged sound-packs.
+  const packs = S.cat.docs.find((d) => d.tags.includes('sound-packs'));
   const air = h('p', { class: 'air' });
   const play = h('button', { class: 'btn quiet small', title: sounds.length ? 'Play one, mixed as shown' : 'No recordings yet', disabled: !sounds.length, onclick: () => playMix(m, SoundMix.mix(rule, inputs)) }, icon('play'), 'Play');
 
@@ -85,7 +87,8 @@ function mixSection(m) {
 
   return h('div', { class: 'section mix' },
     h('div', { class: 'section-head' }, h('span', { class: 'label' }, 'Mix'), play),
-    h('p', { class: 'mix-about' }, 'Recordings named after a layer play in it. Move the world’s values to see how the layers blend; the game mixes them the same way.'),
+    h('p', { class: 'mix-about' }, 'Recordings named after a layer play in it. Move the world’s values to see how the layers blend; the game mixes them the same way.',
+      packs && [' ', h('a', { href: '#', onclick: (e) => { e.preventDefault(); go('doc', { doc: packs.id }); } }, 'Where to find recordings')]),
     groups,
     air,
     h('div', { class: 'mix-layers' }, layers.map((x) => x.el)));
