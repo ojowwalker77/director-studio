@@ -5,8 +5,9 @@ const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { build } = require('../src/catalog');
+const { build, assetKind } = require('../src/catalog');
 const store = require('../src/store');
+const proposals = require('../src/proposals');
 const { config } = require('../src/config');
 
 const cfg = config();
@@ -14,7 +15,11 @@ let win;
 
 function catalog() {
   const c = build(cfg);
-  for (const m of c.models) for (const a of m.assets) a.url = pathToFileURL(a.file).href;
+  const url = (rel) => ({ file: path.join(cfg.libraryDir, rel), name: path.basename(rel), url: pathToFileURL(path.join(cfg.libraryDir, rel)).href });
+  for (const m of c.models) {
+    for (const a of m.assets) a.url = pathToFileURL(a.file).href;
+    for (const p of m.proposals) for (const r of p.rounds) r.mediaInfo = r.media.map((f) => ({ ...url(f), kind: assetKind(f) }));
+  }
   c.paths = cfg;
   return c;
 }
@@ -63,7 +68,9 @@ ipcMain.handle('asset:pick', async (_e, id) => {
 ipcMain.handle('asset:detach', (_e, id, name) => store.detach(cfg.libraryDir, id, name));
 ipcMain.handle('note:add', (_e, id, text) => store.note(cfg.libraryDir, id, text, { by: 'director' }));
 ipcMain.handle('request:drop', (_e, rid) => store.resolve(cfg.libraryDir, rid, { status: 'dropped', by: 'director' }));
+ipcMain.handle('proposal:decide', (_e, id, status, note) => proposals.decide(cfg.libraryDir, id, status, note));
 ipcMain.handle('file:text', (_e, file) => fs.readFileSync(file, 'utf8').slice(0, 20000));
+ipcMain.handle('link:open', (_e, url) => /^https:\/\//.test(url) && shell.openExternal(url));
 ipcMain.handle('file:open', (_e, file) => shell.openPath(file));
 ipcMain.handle('file:reveal', (_e, file) => shell.showItemInFolder(file));
 ipcMain.handle('source:open', (_e, repo, file) => shell.openPath(path.join(repo === 'card-game' ? cfg.cardGameDir : cfg.worldEngineDir, file)));

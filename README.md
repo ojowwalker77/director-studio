@@ -39,12 +39,27 @@ Other locations: set `STUDIO_CARD_GAME`, `STUDIO_WORLD_ENGINE` and `STUDIO_LIBRA
     studio done <request> [--how T]      mark a request done, saying what changed
     studio drop <request> [--how T]      close a request without doing it
 
+    studio propose <id> <media..> [--slot S] [--change URL] [--note T]
+    studio revise <proposal> <media..> [--note T]
+    studio status [proposal]
+
 Add `--json` to any command.
+
+## Proposals
+
+The art is drawn in code, so agents don't hand in asset files. They propose a
+change for a model with screenshots, clips or recordings of it in the game. It
+stays out of the catalog until you approve it in the app. You can approve, ask
+for changes with a note (the agent sends a new round), or reject. Approving puts
+the first screenshot on the model as its approved look and opens a request to
+ship the change.
 
 ## Where things live
 
     library/<kind>/<key>/    files attached to a model
     library/requests.json    every request, open or done
+    library/proposals/       proposed media, by proposal and round
+    library/proposals.json   every proposal and its verdicts
 
 `has_image`, `has_sound`, `has_model` and `has_doc` are worked out from the files
 in a model's folder.
