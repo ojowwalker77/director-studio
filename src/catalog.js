@@ -114,10 +114,20 @@ function cardGame(root) {
   return models;
 }
 
-function worldEngine(root) {
+// Each source file loads on its own, so one missing or reshaped file only
+// hides its own kind.
+function worldEngine(root, errors) {
   const models = [];
+  const part = (label, fn) => {
+    try {
+      fn();
+    } catch (e) {
+      errors.push(`world-engine ${label}: ${e.code === 'ENOENT' ? `missing ${path.relative(root, e.path)}` : e.message}`);
+    }
+  };
   const src = (f) => ({ repo: 'world-engine', file: path.relative(root, f) });
 
+  part('rocks', () => {
   const rockFile = path.join(root, 'crates/we-world/src/land/rock.rs');
   const rockSrc = read(rockFile);
   const rocks = rust.readEnum(rockSrc, 'Rock');
@@ -129,6 +139,9 @@ function worldEngine(root) {
     models.push({ id: `rock:${key}`, kind: 'rock', key, name: humanize(v.variant), text: v.doc, props, propDocs: rockDocs, links: [], source: src(rockFile) });
   }
 
+  });
+
+  part('plants', () => {
   const plantFile = path.join(root, 'crates/we-world/src/life/plants.rs');
   const plantSrc = read(plantFile);
   const kinds = rust.readEnum(plantSrc, 'Kind');
@@ -141,6 +154,9 @@ function worldEngine(root) {
     models.push({ id: `plant:${key}`, kind: 'plant', key, name: humanize(v.variant), text: v.doc, props: row, propDocs: traitDocs, links: [], source: src(plantFile) });
   });
 
+  });
+
+  part('weather', () => {
   const weatherFile = path.join(root, 'crates/we-world/src/weather.rs');
   const we = rust.readEnum(read(weatherFile), 'WeatherEvent');
   for (const v of we.variants) {
@@ -148,6 +164,7 @@ function worldEngine(root) {
     if (v.fields.length) props.carries = v.fields.join(', ');
     models.push({ id: `weather:${v.key}`, kind: 'weather', key: v.key, name: humanize(v.variant), text: v.doc, props, links: [], source: src(weatherFile) });
   }
+  });
   return models;
 }
 
@@ -163,9 +180,9 @@ function build({ cardGameDir, worldEngineDir, libraryDir }) {
   const models = [];
   for (const [label, dir, fn] of [['card-game', cardGameDir, cardGame], ['world-engine', worldEngineDir, worldEngine]]) {
     try {
-      models.push(...fn(dir));
+      models.push(...fn(dir, errors));
     } catch (e) {
-      errors.push(`${label}: ${e.message}`);
+      errors.push(`${label}: ${e.code === 'ENOENT' ? `missing ${e.path}` : e.message}`);
     }
   }
 
@@ -177,10 +194,13 @@ function build({ cardGameDir, worldEngineDir, libraryDir }) {
 
   const reqFile = path.join(libraryDir, 'requests.json');
   const requests = fs.existsSync(reqFile) ? JSON.parse(read(reqFile)) : [];
+  const propFile = path.join(libraryDir, 'proposals.json');
+  const proposals = fs.existsSync(propFile) ? JSON.parse(read(propFile)) : [];
   const byId = new Map(models.map((m) => [m.id, m]));
   for (const m of models) {
     m.backlinks = [];
     m.requests = requests.filter((r) => r.model === m.id);
+    m.proposals = proposals.filter((p) => p.model === m.id);
     const { dir, assets } = scanAssets(libraryDir, m);
     m.assetDir = dir;
     m.assets = assets;
@@ -199,7 +219,7 @@ function build({ cardGameDir, worldEngineDir, libraryDir }) {
     if (m.kind === 'event') m.props.raised_by_world = m.backlinks.some((b) => b.from.startsWith('weather:'));
   }
 
-  return { kinds: KINDS, assetKinds: Object.keys(ASSETS), models, requests, errors, builtAt: new Date().toISOString() };
+  return { kinds: KINDS, assetKinds: Object.keys(ASSETS), models, requests, proposals, errors, builtAt: new Date().toISOString() };
 }
 
 module.exports = { build, assetKind, slug, humanize, KINDS, ASSETS };
