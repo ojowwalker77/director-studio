@@ -14,7 +14,7 @@ const HELP = `studio: game models, their props, links and assets
   studio list [kind] [--missing SLOT]  models, optionally only those without an image|sound|model|doc
   studio show <id>                     one model: props, links, assets, requests
   studio gaps                          asset coverage per kind
-  Requests and proposals live in Supabase: add --project <name> (or set
+  Requests and added work live in Supabase: add --project <name> (or set
   STUDIO_PROJECT). The CLI acts through Studio's saved sign-in on this
   computer, or SUPABASE_SECRET_KEY (environment or .env.local).
   studio todo                          open requests from the director
@@ -22,15 +22,13 @@ const HELP = `studio: game models, their props, links and assets
   studio done <request..> [--how T]    mark requests done, saying what changed
   studio drop <request..> [--how T]    close requests without doing them
 
-  Proposals: a look you offer for a model, with media that show it in the
-  game. The director approves it in the app; until then it is not in the catalog.
-  studio propose <id> <media..> [--slot S] [--change URL] [--note T]
-                                       media: screenshots, clips, recordings of it
-                                       in the game; slot: look (default), sound,
-                                       camera, shader...; change: the PR or branch
-  studio revise <proposal> <media..> [--change URL] [--note T]
-                                       a new round after the director asked for changes
-  studio status [proposal]             proposals and the director's verdicts
+  Adding work: pictures, clips, sounds or docs of a change go straight onto
+  the model, in the catalog at once. There is no review: the director asks
+  for changes in a note when he wants them (they show up in todo).
+  studio add <id> <files..> [--change URL] [--note T]
+                                       files: screenshots, clips, recordings or docs
+                                       of it in the game; change: the PR or branch
+  studio propose ...                   the old name for add; does the same
 
   The director's boards (images, video, sound, notes and sketches pasted freely):
   studio boards                        list boards
@@ -65,10 +63,6 @@ async function main(argv) {
     return m;
   };
   const brief = (m) => ({ id: m.id, name: m.name, text: m.text, props: m.props });
-  const propLine = (p) => {
-    const v = p.verdicts[p.verdicts.length - 1];
-    return `${p.id}  ${p.status.padEnd(8)} ${p.model}  ${p.slot}  round ${p.rounds.length}${v && v.note ? `  director: “${v.note}”` : ''}`;
-  };
   const reqLine = (r) => `${r.id}  ${r.status.padEnd(7)} ${r.model}  ${r.slot}${r.file ? '  ' + r.file : ''}${r.note ? '  “' + r.note + '”' : ''}`;
 
   switch (pos[0]) {
@@ -126,21 +120,17 @@ async function main(argv) {
     }
     case 'attach':
       throw new Error('Attach files in Studio, or upload with the Storage API (see CLAUDE.md).');
+    case 'add':
     case 'propose': {
-      const p = await (await agent(project)).propose({
-        model: pos[1], slot: flags.slot || 'look', media: pos.slice(2).map((f) => path.resolve(f)),
+      const files = await (await agent(project)).add({
+        model: pos[1], media: pos.slice(2).map((f) => path.resolve(f)),
         note: flags.note || '', change: flags.change || '', by: flags.by || 'agent',
       });
-      return out(p, propLine);
+      return out(files, (d) => d.map((f) => `added  ${f.model}  ${f.slot}  ${f.name}`).join('\n'));
     }
-    case 'revise': {
-      const p = await (await agent(project)).revise(pos[1], { media: pos.slice(2).map((f) => path.resolve(f)), note: flags.note || '', change: flags.change || '' });
-      return out(p, propLine);
-    }
-    case 'status': {
-      const ps = await (await agent(project)).status(pos[1]);
-      return out(ps, (d) => (d.length ? d.map(propLine).join('\n') : 'No proposals.'));
-    }
+    case 'revise':
+    case 'status':
+      throw new Error('Studio has no reviews any more. Add new work with: studio add <id> <files..> --note "<what changed>"');
     case 'boards': {
       const bs = await (await agent(project)).boards();
       return out(bs, (d) => (d.length ? d.map((b) => `${b.id.padEnd(20)} ${String(b.items).padStart(3)} items  ${b.name}`).join('\n') : 'No boards.'));

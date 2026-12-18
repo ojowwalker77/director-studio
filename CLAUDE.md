@@ -32,26 +32,20 @@ Markdown files that open with a `---json` block (title, shelf, kind doc|arc|note
 date, summary, tags, source_url) and run
 `node bin/publish-docs.js <folder> --project godbox`. Docs are matched by file name.
 
-## Proposing a look
+## Adding your work
 
-The games draw their art in code. When you change how something looks or sounds
-(a plant's crown, a rock's colour, a camera angle, a shader), the director
-judges it by eye, after it has merged:
+There are no approvals in Studio (the director decided 2026-12-18). Just do the
+work, merge it when its tests pass, and add the result straight to the model in
+Studio's catalog: screenshots, short clips, sound recordings or docs. When the
+director wants changes, he asks, in a note on the model (it shows up in `todo`)
+or in chat.
 
-1. Make the change on a branch or PR in the game repo and merge it as soon as its
-   tests pass: never wait for Studio. Run it and capture what it looks like in the
-   game: screenshots, a short clip, or a sound recording.
-2. `node bin/studio.js propose <model> shot1.png shot2.png --project godbox --slot look --change <PR link> --note "<what changed, in plain words>"`.
-   Slots: look (default), sound, camera, shader, or another word for what needs the director's eye.
-3. It waits as pending. Check `node bin/studio.js status <proposal> --project godbox --json`.
-   - `changes`: read the director's note, make the tweaks in a new PR (merged once
-     green), send a new round with
-     `node bin/studio.js revise <proposal> new-shot.png --project godbox --note "<what you changed>"`.
-   - `approved`: a request opens (see the open-requests query above). Mark it done.
-   - `rejected`: undo the change in a new PR.
-4. Never hold a PR for Studio: the director decided (2026-12-18) to merge whenever
-   tests pass and review the look afterwards. Only the director approves, in the
-   app; there is no CLI command for it.
+1. Make the change on a branch in the game repo, open a PR and merge it as soon as
+   its tests pass. Run it and capture what it looks like or sounds like in the game.
+2. `node bin/studio.js add <model> shot1.png clip.mp4 --project godbox --change <PR link> --note "<what changed, in plain words>"`.
+   The files land on the model at once. (`propose` is the old name and does the same.)
+3. That's it. Don't wait for anything. If a later note asks for changes, do them in
+   a new PR, merge it once green, `add` the new shots, and mark the note `done`.
 
 ## Boards
 
@@ -61,7 +55,7 @@ The director thinks on boards: pasted images, clips, sounds, notes and sketches.
 request or note points to it. Don't write to boards; they are the director's.
 
 Rules:
-- Never write `proposals.status` or `verdicts` yourself: only a director decides, in the app (`decide()`).
+- Proposals and verdicts are the record of the old review flow: leave them as they are.
 - Files under `library/` belong to the director. Copy them into a game repo;
   don't move or rename them here.
 - Keep the app quiet: plain type, no dashboard chrome. It is a notebook, not a

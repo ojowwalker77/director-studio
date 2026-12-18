@@ -11,7 +11,6 @@ contextBridge.exposeInMainWorld('studio', {
   detach: (id, name) => ipcRenderer.invoke('asset:detach', id, name),
   note: (id, text) => ipcRenderer.invoke('note:add', id, text),
   drop: (rid) => ipcRenderer.invoke('request:drop', rid),
-  decide: (id, status, note) => ipcRenderer.invoke('proposal:decide', id, status, note || ''),
   hasPath: (file) => !!webUtils.getPathForFile(file),
   boards: () => ipcRenderer.invoke('boards:list'),
   board: (id) => ipcRenderer.invoke('board:get', id),

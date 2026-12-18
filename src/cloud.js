@@ -81,7 +81,7 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
     }));
     const files = [...rows.files].sort(by('created_at'));
     const byFile = new Map(files.map((f) => [f.id, f]));
-    const assets = files.map((f) => ({ id: f.id, model: f.model, name: f.name, kind: f.slot, file: f.path, url: media(f.path), by: f.by_name }));
+    const assets = files.map((f) => ({ id: f.id, model: f.model, name: f.name, kind: f.slot, file: f.path, url: media(f.path), by: f.by_name, note: f.note || '', change: f.change || '' }));
     const requests = [...rows.requests].sort(by('number')).map((r) => ({
       id: `r${r.number}`, number: r.number, model: r.model, slot: r.slot, file: r.file ? byFile.get(r.file)?.path || null : null,
       note: r.note, status: r.status, by: r.by_name, opened: r.opened_at, resolved: r.resolved_at, resolved_by: r.resolved_by, how: r.how,
@@ -168,10 +168,6 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
   // A model's published source lines (for the Code section without the game repo).
   const code = (rows, id) => rows.models.find((m) => m.id === id)?.code || null;
 
-  async function decide(project, number, status, note = '') {
-    return must(await db.rpc('decide', { p: project, proposal_number: number, verdict: status, verdict_note: note }));
-  }
-
   // <project>/models/<kind>/<key>/<name>, made unique if the name is taken.
   async function upload(project, modelId, name, bytes, contentType) {
     const [kind, ...rest] = modelId.split(':');
@@ -236,7 +232,7 @@ function connect({ supabaseUrl, supabaseKey, sessionFile }) {
     channel.subscribe();
   }
 
-  return { db, me, signIn, signOut, shape, code, decide, attach, note, resolve, detach, download, watch, boardList, boardGet, boardCreate, boardSave, boardUpload };
+  return { db, me, signIn, signOut, shape, code, attach, note, resolve, detach, download, watch, boardList, boardGet, boardCreate, boardSave, boardUpload };
 }
 
 module.exports = { connect };
