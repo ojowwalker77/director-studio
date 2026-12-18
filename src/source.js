@@ -109,6 +109,13 @@ function ranges(m, L) {
       return [[s, e]];
     }
     case 'water': {
+      if (m.key === 'snow') {
+        const at = L.findIndex((l) => /pub snow:/.test(l));
+        if (at < 0) return [];
+        let st = at;
+        while (st > 0 && L[st - 1].trim().startsWith('///')) st--;
+        return [[st, at]];
+      }
       const at = L.findIndex((l) => new RegExp(`pub const ${m.key.toUpperCase()}\\s*:`).test(l));
       if (at < 0) return [];
       let st = at;
