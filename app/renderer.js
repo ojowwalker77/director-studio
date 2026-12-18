@@ -29,7 +29,7 @@ async function load() {
     return gate(h('p', { class: 'err' }, clean(err)), h('button', { class: 'b', onclick: load }, 'Try again'));
   }
   if (cat.signedOut) return signInPage();
-  if (cat.noProject) return gate(h('p', {}, `Signed in as ${cat.me.email}, but you are not in any project yet.`), h('button', { class: 'b', onclick: signOut }, 'Sign out'));
+  if (cat.noProject) return gate(h('p', {}, `Signed in as ${cat.me.email}, but you are not in any project yet.`), h('button', { class: 'b', onclick: load }, 'Check again'), ' ', h('button', { class: 'b', onclick: signOut }, 'Sign out'));
   document.body.classList.remove('gated');
   S.cat = cat;
   if (!S.cat.kinds.some((k) => k.key === S.kind)) S.kind = S.cat.kinds[0]?.key || null;
@@ -348,5 +348,7 @@ document.addEventListener('keydown', (e) => {
   }
 });
 window.studio.onChange(load);
+// A page waiting on someone else (no project yet, an error) looks again when the window comes back.
+window.addEventListener('focus', () => { if (document.body.classList.contains('gated') && !document.querySelector('#gate form')) load(); });
 load();
 loadBoards();
