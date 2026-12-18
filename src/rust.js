@@ -145,3 +145,21 @@ function readFieldDocs(src, name) {
 }
 
 module.exports.readFieldDocs = readFieldDocs;
+
+// `pub mod name { /// doc \n pub const A: u8 = ..; }`: each const with its doc lines, in order.
+function readConsts(src, mod) {
+  const m = new RegExp(`pub mod ${mod}\\s*\\{`).exec(src);
+  if (!m) throw new Error(`mod ${mod} not found`);
+  const body = block(src, m.index + m[0].length - 1);
+  const out = [];
+  let doc = [];
+  for (const raw of body.split('\n')) {
+    const l = raw.trim();
+    if (l.startsWith('///')) { doc.push(l.replace(/^\/\/\/\s?/, '')); continue; }
+    const c = /^pub const ([A-Z][A-Z0-9_]*)\s*:/.exec(l);
+    if (c) out.push({ name: c[1], key: c[1].toLowerCase(), doc: doc.join(' ') });
+    doc = [];
+  }
+  return out;
+}
+module.exports.readConsts = readConsts;

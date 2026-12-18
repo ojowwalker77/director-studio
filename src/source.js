@@ -108,6 +108,13 @@ function ranges(m, L) {
       const e = L[at].includes('{') ? block(L, at, '{', '}')[1] : at;
       return [[s, e]];
     }
+    case 'water': {
+      const at = L.findIndex((l) => new RegExp(`pub const ${m.key.toUpperCase()}\\s*:`).test(l));
+      if (at < 0) return [];
+      let st = at;
+      while (st > 0 && L[st - 1].trim().startsWith('///')) st--;
+      return [[st, at]];
+    }
     case 'card': {
       return find(L, q('id'));
     }
