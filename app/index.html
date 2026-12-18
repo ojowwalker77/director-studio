@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' file: data:; media-src file:; script-src 'self'; style-src 'self' 'unsafe-inline'">
+  <title>Director Studio</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="drag"></div>
+  <nav id="rail">
+    <div class="brand">Studio</div>
+    <div id="kinds"></div>
+    <div id="cover"></div>
+    <div id="todo"></div>
+    <div id="sync"></div>
+  </nav>
+  <section id="list">
+    <input id="q" type="search" placeholder="Find" spellcheck="false">
+    <div id="filters"></div>
+    <ol id="models"></ol>
+  </section>
+  <main id="detail"></main>
+  <script src="renderer.js"></script>
+</body>
+</html>

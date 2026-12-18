@@ -1,3 +1,64 @@
 # Director Studio
 
-A desktop app for the creative side of the games.
+A desktop app for looking after a game's creative side. It lists every model the
+games define (cards, world numbers, events, rocks, plants, weather), with their
+props and the links between them, and lets you attach images, sounds, 3D models
+and docs to each one. Every file you attach, and every note you write, becomes a
+request that an agent can pick up and wire into the game.
+
+It reads the game repos straight from disk, so a `git pull` there shows up here
+at once.
+
+## Run it
+
+Clone this repo next to the game repos:
+
+    ~/dev/card-game
+    ~/dev/world-engine
+    ~/dev/director-studio
+
+Then:
+
+    cd ~/dev/director-studio
+    npm install
+    npm start
+
+Other locations: set `STUDIO_CARD_GAME`, `STUDIO_WORLD_ENGINE` and `STUDIO_LIBRARY`.
+
+## The CLI
+
+    node bin/studio.js            # or `npm link` once, then `studio`
+
+    studio kinds                         kinds of model and how many of each
+    studio list [kind] [--missing SLOT]  models, optionally only those without an image|sound|model|doc
+    studio show <id>                     one model: props, links, assets, requests
+    studio gaps                          asset coverage per kind
+    studio todo                          open requests
+    studio attach <id> <file> [--note T] attach a file (opens a request)
+    studio note <id> <text>              ask for something in words
+    studio done <request> [--how T]      mark a request done, saying what changed
+    studio drop <request> [--how T]      close a request without doing it
+
+Add `--json` to any command.
+
+## Where things live
+
+    library/<kind>/<key>/    files attached to a model
+    library/requests.json    every request, open or done
+
+`has_image`, `has_sound`, `has_model` and `has_doc` are worked out from the files
+in a model's folder.
+
+## What it reads
+
+| Kind | From |
+|---|---|
+| Cards, tags | card-game `crates/fate-cards/data/starter.ron` |
+| World numbers, events, actions, rules | card-game `crates/fate-cards/data/world_keys.ron` |
+| Rocks | world-engine `crates/we-world/src/land/rock.rs` |
+| Plants | world-engine `crates/we-world/src/life/plants.rs` |
+| Weather events | world-engine `crates/we-world/src/weather.rs` |
+
+The world-engine readers look at the Rust source (enum doc comments, `match self`
+methods, the `TRAITS` table). If a file changes shape, the app shows an error line
+for that repo instead of the models.

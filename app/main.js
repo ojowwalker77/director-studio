@@ -1,0 +1,76 @@
+// The Electron shell: one window, the catalog, and a watch on the game repos so
+// the app follows every git pull and every agent's change.
+
+const { app, BrowserWindow, ipcMain, shell, dialog } = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { pathToFileURL } = require('url');
+const { build } = require('../src/catalog');
+const store = require('../src/store');
+const { config } = require('../src/config');
+
+const cfg = config();
+let win;
+
+function catalog() {
+  const c = build(cfg);
+  for (const m of c.models) for (const a of m.assets) a.url = pathToFileURL(a.file).href;
+  c.paths = cfg;
+  return c;
+}
+
+function watch() {
+  let timer;
+  const changed = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => win && win.webContents.send('catalog:changed'), 250);
+  };
+  const dirs = [
+    path.join(cfg.cardGameDir, 'crates/fate-cards/data'),
+    path.join(cfg.worldEngineDir, 'crates/we-world/src'),
+    cfg.libraryDir,
+  ];
+  for (const d of dirs) {
+    try {
+      if (d === cfg.libraryDir) fs.mkdirSync(d, { recursive: true });
+      fs.watch(d, { recursive: true }, changed);
+    } catch {
+      // A missing repo shows up as an error line in the app instead.
+    }
+  }
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 900,
+    minHeight: 560,
+    backgroundColor: '#f4f1ea',
+    titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 16, y: 16 },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: false },
+  });
+  win.loadFile(path.join(__dirname, 'index.html'));
+}
+
+ipcMain.handle('catalog:get', () => catalog());
+ipcMain.handle('asset:attach', (_e, id, file, note) => store.attach(cfg.libraryDir, id, file, { note, by: 'director' }));
+ipcMain.handle('asset:pick', async (_e, id) => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile', 'multiSelections'] });
+  return r.canceled ? [] : r.filePaths.map((f) => store.attach(cfg.libraryDir, id, f, { by: 'director' }));
+});
+ipcMain.handle('asset:detach', (_e, id, name) => store.detach(cfg.libraryDir, id, name));
+ipcMain.handle('note:add', (_e, id, text) => store.note(cfg.libraryDir, id, text, { by: 'director' }));
+ipcMain.handle('request:drop', (_e, rid) => store.resolve(cfg.libraryDir, rid, { status: 'dropped', by: 'director' }));
+ipcMain.handle('file:text', (_e, file) => fs.readFileSync(file, 'utf8').slice(0, 20000));
+ipcMain.handle('file:open', (_e, file) => shell.openPath(file));
+ipcMain.handle('file:reveal', (_e, file) => shell.showItemInFolder(file));
+ipcMain.handle('source:open', (_e, repo, file) => shell.openPath(path.join(repo === 'card-game' ? cfg.cardGameDir : cfg.worldEngineDir, file)));
+
+app.whenReady().then(() => {
+  createWindow();
+  watch();
+  app.on('activate', () => BrowserWindow.getAllWindows().length === 0 && createWindow());
+});
+app.on('window-all-closed', () => process.platform !== 'darwin' && app.quit());

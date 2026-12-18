@@ -1,0 +1,103 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { execFileSync } = require('child_process');
+const ron = require('../src/ron');
+const rust = require('../src/rust');
+const { build } = require('../src/catalog');
+const store = require('../src/store');
+
+const FX = path.join(__dirname, 'fixtures');
+
+// Lay the fixtures out the way the two game repos do.
+function repos() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-'));
+  const put = (rel, fx) => {
+    fs.mkdirSync(path.dirname(path.join(tmp, rel)), { recursive: true });
+    fs.copyFileSync(path.join(FX, fx), path.join(tmp, rel));
+  };
+  put('card-game/crates/fate-cards/data/starter.ron', 'starter.ron');
+  put('card-game/crates/fate-cards/data/world_keys.ron', 'world_keys.ron');
+  put('world-engine/crates/we-world/src/land/rock.rs', 'rock.rs');
+  put('world-engine/crates/we-world/src/life/plants.rs', 'plants.rs');
+  put('world-engine/crates/we-world/src/weather.rs', 'weather.rs');
+  return {
+    tmp,
+    cfg: { cardGameDir: path.join(tmp, 'card-game'), worldEngineDir: path.join(tmp, 'world-engine'), libraryDir: path.join(tmp, 'library') },
+  };
+}
+
+test('ron: structs, enums, tuples, options, comments', () => {
+  const v = ron.parse(`// top
+    (a: 1, b: "x\\"y", c: [Common, Add(param: "p", amount: -0.5)], d: (1, 2), e: Some(3), f: None, g: true,)`);
+  assert.deepEqual(v, { a: 1, b: 'x"y', c: ['Common', { $: 'Add', param: 'p', amount: -0.5 }], d: [1, 2], e: 3, f: null, g: true });
+});
+
+test('rust: enum variants, match props, matches!, const table', () => {
+  const rock = fs.readFileSync(path.join(FX, 'rock.rs'), 'utf8');
+  const e = rust.readEnum(rock, 'Rock');
+  assert.equal(e.variants.length, 7);
+  assert.match(e.variants[3].doc, /caves/);
+  const { props, docs } = rust.readMethods(rock, 'Rock', e.variants);
+  assert.match(docs.aquifer, /Groundwater/);
+  assert.equal(props.key.Granite, 'granite');
+  assert.equal(props.erodibility.Shale, 2.2);
+  assert.equal(props.aquifer.Sandstone, true);
+  assert.equal(props.aquifer.Granite, false);
+
+  const plants = fs.readFileSync(path.join(FX, 'plants.rs'), 'utf8');
+  const rows = rust.readTable(plants, 'TRAITS');
+  assert.equal(rows.length, 5);
+  assert.equal(rows[3].name, 'oak');
+  assert.equal(rows[3].layer, 'canopy');
+  assert.match(rust.readFieldDocs(plants, 'Traits').roots_cm, /roots/);
+
+  const we = rust.readEnum(fs.readFileSync(path.join(FX, 'weather.rs'), 'utf8'), 'WeatherEvent');
+  assert.deepEqual(we.variants.find((v) => v.variant === 'Flood').fields, ['cells', 'rise_cm']);
+});
+
+test('catalog: every kind, links resolve, cross-game event link', () => {
+  const { cfg } = repos();
+  const c = build(cfg);
+  assert.deepEqual(c.errors, []);
+  for (const k of ['card', 'tag', 'number', 'event', 'action', 'rule', 'rock', 'plant', 'weather']) {
+    assert.ok(c.models.some((m) => m.kind === k), k);
+  }
+  const missing = c.models.flatMap((m) => m.links.filter((l) => l.missing));
+  assert.deepEqual(missing, []);
+  const ev = c.models.find((m) => m.id === 'event:lightning_strike');
+  assert.equal(ev.props.raised_by_world, true);
+  assert.ok(c.models.every((m) => 'has_sound' in m.props && 'has_image' in m.props));
+});
+
+test('store: attach opens a request, has_sound turns on, done closes it', () => {
+  const { tmp, cfg } = repos();
+  const wav = path.join(tmp, 'creak.wav');
+  fs.writeFileSync(wav, 'RIFF');
+  const r = store.attach(cfg.libraryDir, 'plant:oak', wav, { note: 'creaks in wind' });
+  assert.equal(r.slot, 'sound');
+  assert.equal(r.status, 'open');
+  let oak = build(cfg).models.find((m) => m.id === 'plant:oak');
+  assert.equal(oak.props.has_sound, true);
+  assert.equal(oak.requests.length, 1);
+  store.resolve(cfg.libraryDir, r.id, { how: 'wired in plants.rs' });
+  oak = build(cfg).models.find((m) => m.id === 'plant:oak');
+  assert.equal(oak.requests[0].status, 'done');
+  assert.throws(() => store.attach(cfg.libraryDir, 'plant:oak', path.join(FX, 'rock.rs')), /Not an image/);
+});
+
+test('cli: show, attach, todo, done as JSON', () => {
+  const { tmp, cfg } = repos();
+  const env = { ...process.env, STUDIO_CARD_GAME: cfg.cardGameDir, STUDIO_WORLD_ENGINE: cfg.worldEngineDir, STUDIO_LIBRARY: cfg.libraryDir };
+  const cli = (...a) => JSON.parse(execFileSync(process.execPath, [path.join(__dirname, '../bin/studio.js'), ...a, '--json'], { env }).toString());
+  assert.equal(cli('show', 'card:quiet_feet').props.rarity, 'Common');
+  const png = path.join(tmp, 'face.png');
+  fs.writeFileSync(png, 'x');
+  const r = cli('attach', 'card:quiet_feet', png);
+  assert.equal(cli('todo')[0].id, r.id);
+  cli('done', r.id, '--how', 'test');
+  assert.deepEqual(cli('todo'), []);
+  assert.equal(cli('gaps').find((x) => x.kind === 'card').image, 1);
+});
