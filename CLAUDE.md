@@ -13,6 +13,15 @@ request for you. To work them:
 4. `node bin/studio.js done <request> --how "<what you changed, with the PR link>"`.
    If it can't or shouldn't be done, `drop` it with the reason.
 
+## Shared data in Supabase
+
+Studio reads models from the Supabase project (schema in `supabase/migrations`).
+Each game is a row in `projects`; Godbox's id is `godbox`. After a PR that
+changes a game model merges, publish the models again:
+`node bin/publish-models.js --project godbox --title Godbox`, then run the SQL it
+prints with the Supabase MCP's `execute_sql`. Every agent write must name its
+project. Files, requests, proposals and boards still live in `library/` for now.
+
 ## Proposing a look
 
 The games draw their art in code. When you change how something looks or sounds

@@ -22,9 +22,54 @@ const kindLabel = (k) => S.cat.kinds.find((x) => x.key === k)?.label || k;
 const fmt = (v) => (typeof v === 'number' ? (Number.isInteger(v) ? String(v) : String(+v.toFixed(4))) : String(v));
 
 async function load() {
-  S.cat = await window.studio.catalog();
+  let cat;
+  try {
+    cat = await window.studio.catalog();
+  } catch (err) {
+    return gate(h('p', { class: 'err' }, clean(err)), h('button', { class: 'b', onclick: load }, 'Try again'));
+  }
+  if (cat.signedOut) return signInPage();
+  if (cat.noProject) return gate(h('p', {}, `Signed in as ${cat.me.email}, but you are not in any project yet.`), h('button', { class: 'b', onclick: signOut }, 'Sign out'));
+  document.body.classList.remove('gated');
+  S.cat = cat;
+  if (!S.cat.kinds.some((k) => k.key === S.kind)) S.kind = S.cat.kinds[0]?.key || null;
   if (!S.id || !model(S.id)) S.id = S.cat.models.find((m) => m.kind === S.kind)?.id || null;
   render();
+}
+
+// A quiet page in the middle of the window, for signing in and the like.
+function gate(...kids) {
+  document.body.classList.add('gated');
+  const g = $('#gate');
+  g.replaceChildren(h('div', { class: 'gate-in' }, h('div', { class: 'brand' }, 'Studio'), ...kids));
+}
+
+function signInPage(msg) {
+  const email = h('input', { type: 'email', placeholder: 'Email', autocomplete: 'username', spellcheck: 'false' });
+  const pass = h('input', { type: 'password', placeholder: 'Password', autocomplete: 'current-password' });
+  const err = h('p', { class: 'err' }, msg || '');
+  const go = h('button', { class: 'b ok', type: 'submit' }, 'Sign in');
+  const form = h('form', { onsubmit: async (e) => {
+    e.preventDefault();
+    go.disabled = true;
+    err.textContent = '';
+    try {
+      await window.studio.signIn(email.value.trim(), pass.value);
+      await load();
+    } catch (x) {
+      err.textContent = clean(x);
+    } finally {
+      go.disabled = false;
+    }
+  } }, email, pass, go, err);
+  gate(form);
+  email.focus();
+}
+
+async function signOut() {
+  await window.studio.signOut();
+  S.cat = null;
+  signInPage();
 }
 
 function render() {
@@ -87,7 +132,14 @@ function rail() {
 open ? h('span', {}, h('b', {}, open), open === 1 ? ' request open for agents' : ' requests open for agents') : h('span', { class: 'no' }, 'No open requests'));
 
   const t = new Date(S.cat.builtAt);
+  const me = S.cat.me;
+  const projects = me.projects.length > 1
+    ? h('select', { class: 'proj', onchange: async (e) => { await window.studio.pickProject(e.target.value); S.id = null; load(); } },
+      me.projects.map((p) => h('option', { value: p.id, selected: p.id === me.project.id }, p.title)))
+    : h('div', {}, me.project.title);
   $('#sync').replaceChildren(
+    projects,
+    h('div', {}, me.email, ' · ', h('button', { class: 'link', onclick: signOut }, 'sign out')),
     h('div', {}, `Read ${t.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`),
     ...S.cat.errors.map((e) => h('div', { class: 'err' }, e)),
   );

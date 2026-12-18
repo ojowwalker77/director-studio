@@ -80,7 +80,9 @@ function editor(m, span) {
   const base = strip(span.text);
 
   const pre = h('pre', { class: 'hl', 'aria-hidden': 'true' });
-  const ta = h('textarea', { class: 'src-edit', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', wrap: 'off' });
+  // Without the game repo on this computer the lines come from the published
+  // snapshot and can be read, not edited.
+  const ta = h('textarea', { class: 'src-edit', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', wrap: 'off', readonly: !!span.snapshot });
   const save = h('button', { class: 'b ok' }, 'Save');
   const revert = h('button', { class: 'b' }, 'Revert');
   const msg = h('span', { class: 'code-msg' });

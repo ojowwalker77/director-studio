@@ -2,6 +2,9 @@ const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('studio', {
   catalog: () => ipcRenderer.invoke('catalog:get'),
+  signIn: (email, password) => ipcRenderer.invoke('auth:signIn', email, password),
+  signOut: () => ipcRenderer.invoke('auth:signOut'),
+  pickProject: (id) => ipcRenderer.invoke('project:pick', id),
   attach: (id, file, note) => ipcRenderer.invoke('asset:attach', id, webUtils.getPathForFile(file), note || ''),
   pick: (id) => ipcRenderer.invoke('asset:pick', id),
   detach: (id, name) => ipcRenderer.invoke('asset:detach', id, name),

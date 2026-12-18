@@ -6,8 +6,28 @@ props and the links between them, and lets you attach images, sounds, 3D models
 and docs to each one. Every file you attach, and every note you write, becomes a
 request that an agent can pick up and wire into the game.
 
-It reads the game repos straight from disk, so a `git pull` there shows up here
-at once.
+Shared data lives in one Supabase project, so everyone signed in sees the same
+models. One Supabase project serves many games: each game is a project row with
+its own members, kinds and models (see `supabase/migrations`). Files, requests,
+proposals and boards still sit in the local `library/` folder; they move to
+Supabase next.
+
+## Shared data (Supabase)
+
+You sign in with the email and password of an account made in the Supabase
+dashboard (public sign-up is off), and see the projects you are a member of.
+The app holds only the publishable key; the database's rules do the rest.
+
+Models are published from the game repos by an agent after a game PR merges:
+
+    node bin/publish-models.js --project godbox --title Godbox > /tmp/models.sql
+    npx supabase db query --linked -f /tmp/models.sql   # or the MCP's execute_sql
+
+Schema changes go in `supabase/migrations` (`npx supabase migration new <name>`)
+and reach the hosted project with `npx supabase db push`.
+
+Without the game repos on your computer, the Code section shows the published
+lines read-only. With them, it edits the files as before.
 
 ## Run it
 
