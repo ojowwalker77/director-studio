@@ -4,7 +4,7 @@
 // work straight onto models; nothing waits for review.
 
 const S = {
-  place: 'model', // requests | model | board | research | sound | doc | art
+  place: 'model', // requests | model | board | research | sound | doc | art | sims
   art: null, // the model on show in One by one
   id: null, // the model on show
   doc: null,
@@ -176,6 +176,7 @@ function render() {
   if (S.place === 'doc') return main.replaceChildren(...docPage());
   if (S.place === 'board') return main.replaceChildren(...boardScreen());
   if (S.place === 'art') return main.replaceChildren(...artScreen());
+  if (S.place === 'sims') return main.replaceChildren(...simScreen());
   main.replaceChildren(...modelPage());
 }
 
@@ -223,6 +224,7 @@ function nav() {
     ...fold('board', 'Boards', S.boards.length, openBoard, boardRows),
     ...fold('sound', 'Sound', sounds.length, () => (S.place === 'sound' ? nav() : go('sound')), soundRows),
     place('research', 'book', 'Research', '', () => go('research')),
+    place('sims', 'check', 'Sim reports', '', () => { SIM.runs = null; go('sims'); }),
   );
 
   $('#find').replaceChildren(...(S.finding ? [h('div', { class: 'find' }, findInput())] : []));
