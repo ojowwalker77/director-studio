@@ -284,6 +284,13 @@ window.studio = {
   open: (file) => openStored(file),
   reveal: (file) => openStored(file),
   spans,
+  // The sim's balance reports, one per run CI made on main (oldest first).
+  simRuns: async () => {
+    const { project } = await here();
+    const { data, error } = await cloud.db.from('sim_runs').select('commit, date, subject, run_url, folder, summary').eq('project', project).order('date');
+    if (error) throw new Error(error.message);
+    return data;
+  },
   saveSpan: async () => { throw new Error('Studio shows the code; change it in the game repo.'); },
   source: (repo, file, line) => { const u = sourceUrl(repo, file, line); if (u) window.open(u, '_blank', 'noopener'); },
   sourceUrl,

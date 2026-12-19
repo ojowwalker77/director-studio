@@ -564,3 +564,39 @@ body.gated #gate { display: flex; position: fixed; inset: 0; align-items: center
 .art-meta { margin: 0; font: 13px var(--sans); color: var(--ink-faint); }
 .art-meta a { color: var(--ink-muted); }
 .art-meta a:hover { color: var(--ink); }
+
+/* ---------- sim reports ---------- */
+.sims section { display: flex; flex-direction: column; gap: 12px; }
+.sim-h { margin: 0; font: 500 15px var(--sans); color: var(--ink); }
+.sim-h span { font-weight: 400; color: var(--ink-muted); }
+.sim-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 860px) { .sim-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sim-chart { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.sim-chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font: 13px var(--sans); }
+.sim-chart-head .name { color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sim-chart-head .val { font: 500 13px var(--mono); color: var(--ink); white-space: nowrap; }
+.sim-chart-head .delta { font-weight: 400; color: var(--ink-muted); }
+.sim-chart.bad .val { color: #b96747; }
+.sim-svg { width: 100%; height: 84px; overflow: visible; }
+.sim-svg .band { fill: var(--sunken); }
+.sim-svg .line { fill: none; stroke: var(--ink-faint); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.sim-svg .at { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 3; vector-effect: non-scaling-stroke; }
+.sim-svg .dot { fill: var(--ink-soft); cursor: pointer; }
+.sim-svg .dot.bad { fill: #b96747; }
+.sim-svg .dot.on { stroke: var(--surface); stroke-width: 1.5; }
+.sim-range { font: 11px var(--sans); color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sim-run { padding: 16px 18px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); gap: 10px !important; }
+.sim-run-head h2 { margin: 0; font: 400 20px/1.3 var(--serif); color: var(--ink); }
+.sim-run-meta { font: 13px var(--sans); color: var(--ink-muted); }
+.sim-run-meta a { color: inherit; }
+.sim-moved { display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; margin: 0; font: 13px/1.5 var(--sans); }
+.sim-moved dt { color: var(--ink-muted); }
+.sim-moved dd { margin: 0; color: var(--ink-soft); }
+.sim-same { margin: 0; font: 13px var(--sans); color: var(--ink-muted); }
+.sim-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.sim-row { display: grid; grid-template-columns: 120px 70px 1fr; gap: 12px; align-items: baseline; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink-soft); font: 13px var(--sans); text-align: left; cursor: pointer; }
+.sim-row:hover { background: var(--sunken); }
+.sim-row.on { color: var(--ink); background: var(--sunken); }
+.sim-row .when { color: var(--ink-muted); }
+.sim-row .commit { font: 12px var(--mono); color: var(--ink-muted); }
+.sim-row .subj { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
